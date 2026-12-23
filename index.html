@@ -1,0 +1,3485 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shahed Launch Tracker (2022–2026) | OSINT Analytics</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        slatebg: '#0b1120',
+                        cardbg: '#111827',
+                        bordercol: '#1e293b',
+                        launched: '#f59e0b',
+                        intercepted: '#10b981',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- SheetJS for Excel/CSV Upload -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Leaflet.js for Geospatial Launch Sites Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            background-color: #0b1120;
+            color: #e2e8f0;
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow-x: hidden;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0b1120;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+        .glass-nav {
+            background-color: rgba(11, 17, 32, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .card-hover {
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+        .card-hover:hover {
+            border-color: #334155;
+        }
+        th.sortable {
+            cursor: pointer;
+            user-select: none;
+        }
+        th.sortable:hover {
+            color: #f8fafc;
+        }
+        /* Leaflet Dark Theme Popup Styling */
+        .leaflet-container {
+            background: #0b1120;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+        .leaflet-popup-content-wrapper {
+            background: #0f172a;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        .leaflet-popup-tip {
+            background: #0f172a;
+            border: 1px solid #334155;
+        }
+        .leaflet-popup-close-button {
+            color: #94a3b8 !important;
+        }
+        .leaflet-popup-close-button:hover {
+            color: #f8fafc !important;
+        }
+        .leaflet-control-zoom a {
+            background-color: #111827 !important;
+            color: #cbd5e1 !important;
+            border-color: #1e293b !important;
+        }
+        .leaflet-control-zoom a:hover {
+            background-color: #1e293b !important;
+            color: #f8fafc !important;
+        }
+        .leaflet-control-attribution {
+            background: rgba(11, 17, 32, 0.8) !important;
+            color: #64748b !important;
+            font-size: 9px !important;
+        }
+        .leaflet-control-attribution a {
+            color: #94a3b8 !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+    <!-- Sticky Top Navigation Bar -->
+    <header class="sticky top-0 z-50 glass-nav border-b border-bordercol">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <!-- Title & Status Badge -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+                            <i data-lucide="radar" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-100 leading-tight">
+                                Shahed Launch Tracker <span class="text-slate-400 font-mono font-normal text-sm">(2022–2026)</span>
+                            </h1>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span id="dateRangeBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700/80">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                                    No data loaded
+                                </span>
+                                <span class="hidden sm:inline-block text-[11px] text-slate-500">OSINT Defense Analytics</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls: Section Tabs, Year Filter Buttons & Upload -->
+                <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                    <!-- Section Navigation Tabs -->
+                    <div id="navTabGroup" class="flex items-center p-1 bg-slate-900/90 border border-bordercol rounded-lg">
+                        <button data-tab="overview" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition-all bg-slate-800 text-amber-400 border border-slate-700/80 shadow-sm flex items-center gap-1.5">
+                            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
+                            <span>Overview</span>
+                        </button>
+                        <button data-tab="sites" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition-all text-slate-400 hover:text-slate-100 flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                            <span>Launch Sites</span>
+                            <span id="navSiteCountBadge" class="ml-0.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-400 border border-cyan-500/20">20</span>
+                        </button>
+                        <button data-tab="daily" class="nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition-all text-slate-400 hover:text-slate-100 flex items-center gap-1.5">
+                            <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+                            <span>Daily Data</span>
+                        </button>
+                    </div>
+
+                    <!-- Year Filter Buttons -->
+                    <div id="yearFilterGroup" class="flex items-center p-1 bg-slate-900/90 border border-bordercol rounded-lg">
+                        <button data-year="ALL" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all bg-amber-500 text-slate-950 shadow-sm">All</button>
+                        <button data-year="2022" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100">2022</button>
+                        <button data-year="2023" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100">2023</button>
+                        <button data-year="2024" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100">2024</button>
+                        <button data-year="2025" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100">2025</button>
+                        <button data-year="2026" class="year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100">2026</button>
+                    </div>
+
+                    <!-- Forecast / Actual Data Toggle -->
+                    <button id="toggleForecastBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-mono font-medium text-amber-300 transition-colors" title="Switch between run-rate forecasted totals and real actual data for incomplete months">
+                        <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+                        <span id="toggleForecastLabel">Forecast: ON</span>
+                    </button>
+
+                    <!-- Add Day Button -->
+                    <button id="openAddDayBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-medium text-emerald-300 transition-colors">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        <span>Add Day</span>
+                    </button>
+
+                    <!-- Paste Data Button -->
+                    <button id="openPasteDataBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-xs font-medium text-sky-300 transition-colors">
+                        <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                        <span>Paste Data</span>
+                    </button>
+
+                    <!-- Upload Button -->
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Upload Data</span>
+                        <input id="fileUpload" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Status / Upload Notification Banner -->
+        <div id="statusBanner" class="hidden">
+            <div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm bg-sky-500/10 border-sky-500/30 text-sky-200">
+                <div class="flex items-center gap-2">
+                    <i id="statusIcon" data-lucide="info" class="w-4 h-4 shrink-0"></i>
+                    <span id="statusMessage"></span>
+                </div>
+                <button type="button" onclick="hideBanner()" class="text-slate-400 hover:text-slate-100">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ======================================================= -->
+        <!-- OVERVIEW SECTION                                        -->
+        <!-- ======================================================= -->
+        <div id="overviewSection" class="space-y-6">
+
+            <!-- Dynamic Data Caveat Banner -->
+            <div id="caveatBanner" class="hidden px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-start gap-2.5">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+                <div id="caveatText"></div>
+            </div>
+
+            <!-- 5 Dynamic KPI Cards -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Total Launched</span>
+                        <i data-lucide="flame" class="w-4 h-4 text-red-400"></i>
+                    </div>
+                    <div id="kpiLaunched" class="text-2xl sm:text-3xl font-bold font-mono text-red-400">—</div>
+                    <div id="kpiLaunchedSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Total Intercepted</span>
+                        <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div id="kpiIntercepted" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">—</div>
+                    <div id="kpiInterceptedSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Interception Rate</span>
+                        <i data-lucide="crosshair" class="w-4 h-4 text-sky-400"></i>
+                    </div>
+                    <div id="kpiRate" class="text-2xl sm:text-3xl font-bold font-mono text-sky-400">—</div>
+                    <div id="kpiRateSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Attack Days</span>
+                        <i data-lucide="calendar" class="w-4 h-4 text-slate-300"></i>
+                    </div>
+                    <div id="kpiDays" class="text-2xl sm:text-3xl font-bold font-mono text-slate-100">—</div>
+                    <div id="kpiDaysSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Peak Single Day</span>
+                        <i data-lucide="trending-up" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <div id="kpiPeak" class="text-2xl sm:text-3xl font-bold font-mono text-amber-400">—</div>
+                    <div id="kpiPeakSub" class="text-[11px] font-mono text-slate-400 mt-1.5 truncate">—</div>
+                </div>
+            </section>
+
+            <!-- Primary Monthly Launch vs. Interception Chart -->
+            <section class="bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-semibold text-slate-100">Monthly Launch vs. Interception Trend</h2>
+                        <p id="monthlyChartSubtitle" class="text-xs font-mono text-slate-400 mt-0.5">—</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono text-slate-300">
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-red-500"></span>Launched</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500"></span>Jet-Powered</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Intercepted</span>
+                        <span id="forecastLegendItem" class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm border border-dashed border-slate-400 bg-slate-500/20"></span>Forecast</span>
+                    </div>
+                </div>
+                <div class="relative h-[320px] sm:h-[380px] w-full">
+                    <canvas id="monthlyTrendChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Secondary Charts Grid -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6">
+                    <div class="mb-4">
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Annual Escalation Comparison</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Total annual launches, interceptions &amp; avg drones per attack day</p>
+                    </div>
+                    <div class="relative h-[280px] w-full">
+                        <canvas id="annualEscalationChart"></canvas>
+                    </div>
+                </div>
+                <div class="bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6">
+                    <div class="flex items-start justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-sm sm:text-base font-semibold text-slate-100">Interception Rate Trajectory</h3>
+                            <p id="rateChartSubtitle" class="text-xs text-slate-400 mt-0.5">Monthly percentage of launched drones intercepted.</p>
+                        </div>
+                        <span id="rateChartBadge" class="hidden shrink-0 px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30"></span>
+                    </div>
+                    <div class="relative h-[280px] w-full">
+                        <canvas id="interceptionRateChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Day-of-Week Pattern & Yearly Summary Table -->
+            <section class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <div class="lg:col-span-2 bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6">
+                    <div class="mb-4">
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Day-of-Week Pattern</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Average drones launched per attack day</p>
+                    </div>
+                    <div class="relative h-[240px] w-full">
+                        <canvas id="weekdayChart"></canvas>
+                    </div>
+                </div>
+                <div class="lg:col-span-3 bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6 overflow-hidden">
+                    <div class="mb-4">
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Yearly Summary</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Aggregate breakdown from 2022 through 2026</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="text-slate-400 text-[11px] uppercase tracking-wider font-mono border-b border-bordercol">
+                                <tr>
+                                    <th class="py-2 pr-3">Year</th>
+                                    <th class="py-2 px-3 text-right">Days</th>
+                                    <th class="py-2 px-3 text-right">Launched</th>
+                                    <th class="py-2 px-3 text-right">Intercepted</th>
+                                    <th class="py-2 px-3 text-right">Avg/Day</th>
+                                    <th class="py-2 px-3 text-right">Peak</th>
+                                    <th class="py-2 pl-3 text-right">Rate</th>
+                                </tr>
+                            </thead>
+                            <tbody id="yearlyTableBody" class="divide-y divide-bordercol/50 font-mono text-slate-200">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Monthly Breakdown Table -->
+            <section class="bg-cardbg border border-bordercol rounded-xl overflow-hidden">
+                <div class="p-4 sm:p-6 border-b border-bordercol flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Monthly Breakdown Table</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Click column headers to sort; filter by month or year</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="tableSearch" type="text" placeholder="Search month (e.g. 2026-03)..." class="bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/60 w-48">
+                        </div>
+                        <button id="downloadCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span>Export CSV</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto max-h-[460px]">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="bg-slate-900/90 sticky top-0 z-10 border-b border-bordercol text-slate-400 text-[11px] uppercase tracking-wider font-mono">
+                            <tr>
+                                <th class="py-3 px-4 sm:px-6 sortable" data-sort="Month">Month <span class="sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 text-right sortable" data-sort="days">Attack Days <span class="sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 text-right sortable" data-sort="launched">Launched <span class="sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 text-right sortable" data-sort="intercepted">Intercepted <span class="sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 text-right sortable" data-sort="jet_powered">Jet-Powered <span class="sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 sm:px-6 text-right sortable" data-sort="intercept_rate">Interception Rate (%) <span class="sort-ind ml-1">↕</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlyTableBody" class="divide-y divide-bordercol/50 font-mono text-slate-200">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div><!-- End #overviewSection -->
+
+        <!-- ======================================================= -->
+        <!-- LAUNCH SITES SECTION                                    -->
+        <!-- ======================================================= -->
+        <div id="sitesSection" class="hidden space-y-6">
+
+            <!-- Launch Sites Header & Upload -->
+            <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-100">Active Launch Sites Directory</h2>
+                    <p class="text-xs font-mono text-slate-400 mt-0.5">
+                        <span id="sitesDateRangeText">2022-09-20 to 2026-12-17</span> &bull; <span id="sitesTotalDaysText">1,107</span> active attack days tracked
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="selectedSiteBadge" class="hidden px-2.5 py-1.5 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-xs font-mono hover:bg-cyan-500/30 transition-colors"></button>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-cyan-400"></i>
+                        <span>Upload Launch Sites (.xlsx/.csv)</span>
+                        <input id="sitesFileUpload" type="file" accept=".xlsx,.xls,.csv" class="hidden">
+                    </label>
+                </div>
+            </section>
+
+            <!-- 4 Launch Site KPI Cards -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Total Launch Sites</span>
+                        <i data-lucide="map-pin" class="w-4 h-4 text-cyan-400"></i>
+                    </div>
+                    <div id="siteKpiTotal" class="text-2xl sm:text-3xl font-bold font-mono text-cyan-400">—</div>
+                    <div id="siteKpiTotalSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Active Attack Days</span>
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-amber-400"></i>
+                    </div>
+                    <div id="siteKpiDays" class="text-2xl sm:text-3xl font-bold font-mono text-slate-100">—</div>
+                    <div id="siteKpiDaysSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Most Active Site</span>
+                        <i data-lucide="flame" class="w-4 h-4 text-rose-400"></i>
+                    </div>
+                    <div id="siteKpiTop" class="text-xl sm:text-2xl font-bold font-mono text-amber-400 truncate">—</div>
+                    <div id="siteKpiTopSub" class="text-[11px] font-mono text-slate-400 mt-1.5">—</div>
+                </div>
+                <div class="card-hover bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5">
+                    <div class="flex items-center justify-between text-slate-400 text-xs font-medium mb-2">
+                        <span>Core Active Sites</span>
+                        <i data-lucide="activity" class="w-4 h-4 text-emerald-400"></i>
+                    </div>
+                    <div id="siteKpiCore" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">—</div>
+                    <div class="text-[11px] font-mono text-slate-400 mt-1.5">Active in Dec 2026</div>
+                </div>
+            </section>
+
+            <!-- Daily Drilldown Panel (Unlocked after uploading daily launch sites sheet) -->
+            <section id="dailyDrilldownPanel" class="hidden bg-cardbg border border-cyan-500/30 rounded-xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="calendar-search" class="w-4 h-4 text-cyan-400"></i>
+                        <span class="text-xs sm:text-sm font-semibold text-slate-100">Daily Active Sites Filter</span>
+                        <span id="dailyDrilldownCount" class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-400 border border-cyan-500/20"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="dailyDatePicker" type="date" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500/60">
+                        <button id="clearDailyFilterBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300">Clear</button>
+                    </div>
+                </div>
+                <div id="dailyActiveSitesList" class="flex flex-wrap gap-1.5"></div>
+            </section>
+
+            <!-- Region Filter Chips -->
+            <section class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-mono text-slate-500 mr-1">Region:</span>
+                <button data-region="ALL" class="region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">All Regions</button>
+                <button data-region="Russia" class="region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200">Russia</button>
+                <button data-region="Crimea" class="region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200">Crimea</button>
+                <button data-region="Occupied" class="region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200">Occupied</button>
+                <button data-region="Belarus/Azov" class="region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200">Belarus/Azov</button>
+            </section>
+
+            <!-- Map & Ranked Bar Chart Grid -->
+            <section class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <div class="lg:col-span-3 bg-cardbg border border-bordercol rounded-xl overflow-hidden flex flex-col">
+                    <div class="px-4 py-3 border-b border-bordercol flex items-center justify-between">
+                        <span class="text-xs sm:text-sm font-semibold text-slate-100">Geospatial Distribution (Google Maps)</span>
+                        <div class="flex items-center gap-3 text-[10px] font-mono text-slate-400">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Russia</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Crimea</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Occupied</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>BLR/Azov</span>
+                        </div>
+                    </div>
+                    <div id="launchSitesMap" class="w-full h-[380px] sm:h-[440px]"></div>
+                </div>
+
+                <div class="lg:col-span-2 bg-cardbg border border-bordercol rounded-xl p-4 sm:p-5 flex flex-col">
+                    <div class="mb-3">
+                        <h3 class="text-xs sm:text-sm font-semibold text-slate-100">Activity Ranking</h3>
+                        <p class="text-[11px] text-slate-400">Click any bar to highlight &amp; zoom on map</p>
+                    </div>
+                    <div class="relative flex-1 min-h-[340px] sm:min-h-[390px] w-full">
+                        <canvas id="sitesBarChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Month-on-Month Launch Site Comparison -->
+            <section class="bg-cardbg border border-bordercol rounded-xl p-4 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Month-on-Month Site Activity Comparison</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Compare active days per month to spot rising, peak, or dormant launch sites</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="momViewMode" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500/60">
+                            <option value="top6">Top 6 Most Active</option>
+                            <option value="custom">Custom Selection (up to 6)</option>
+                            <option value="bottom6">Least Active (Active &gt; 0)</option>
+                            <option value="selected">Selected Site Only</option>
+                            <option value="all">All Filtered Sites</option>
+                        </select>
+                        <button id="momChartToggle" data-mode="chart" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-cyan-400 transition-colors">
+                            Show Heatmap
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Custom Site Picker (visible when "Custom Selection (up to 6)" is active) -->
+                <div id="momCustomPicker" class="hidden rounded-xl border border-bordercol bg-slate-900/60 p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-300 font-medium">Select up to 6 launch sites to compare:</span>
+                        <div class="flex items-center gap-2">
+                            <span id="momCustomCount" class="font-mono text-[11px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0 / 6</span>
+                            <button id="momClearCustomBtn" type="button" class="text-[11px] font-mono text-slate-400 hover:text-slate-200 px-2 py-0.5 rounded border border-slate-700 hover:border-slate-500 transition-colors">Clear</button>
+                        </div>
+                    </div>
+                    <div id="momCustomChips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- Prompt when daily file not yet loaded -->
+                <div id="momEmptyState" class="py-10 px-4 text-center rounded-xl border border-dashed border-slate-700 bg-slate-900/40 space-y-3">
+                    <i data-lucide="calendar-range" class="w-8 h-8 text-cyan-400/70 mx-auto"></i>
+                    <div class="text-sm font-medium text-slate-200">Upload Daily Launch Sites File for Month-on-Month Trends</div>
+                    <p class="text-xs text-slate-400 max-w-md mx-auto">
+                        The summary dataset stores aggregate totals. Upload <span class="font-mono text-slate-300">Shahed Launch sites.xlsx</span> (or <span class="font-mono text-slate-300">.csv</span>) to compute exact month-by-month active days for every site.
+                    </p>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-medium text-cyan-300 transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                        <span>Upload Shahed Launch sites (.xlsx/.csv)</span>
+                        <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleSitesFileUpload(event)">
+                    </label>
+                </div>
+
+                <!-- Trend Chart Container -->
+                <div id="momChartContainer" class="hidden relative h-[300px] sm:h-[340px] w-full">
+                    <canvas id="sitesMomChart"></canvas>
+                </div>
+
+                <!-- Heatmap Matrix Container -->
+                <div id="momHeatmapContainer" class="hidden overflow-x-auto max-h-[420px]">
+                    <table class="w-full text-left text-[11px] font-mono border-collapse">
+                        <thead id="momHeatmapHead" class="bg-slate-900/95 sticky top-0 z-10 text-slate-400 border-b border-bordercol"></thead>
+                        <tbody id="momHeatmapBody" class="divide-y divide-bordercol/40"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Searchable, Sortable Launch Sites Table -->
+            <section class="bg-cardbg border border-bordercol rounded-xl overflow-hidden">
+                <div class="p-4 sm:p-6 border-b border-bordercol flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Launch Sites Table</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Click any row to pan &amp; inspect on the Google map</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="siteSearch" type="text" placeholder="Search site or region..." class="bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500/60 w-44">
+                        </div>
+                        <select id="siteStatusFilter" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500/60">
+                            <option value="ALL">All Statuses</option>
+                            <option value="Active">Active</option>
+                            <option value="Dormant">Dormant</option>
+                            <option value="Rare/One-off">Rare/One-off</option>
+                        </select>
+                        <button id="openAddSiteBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-medium text-cyan-300 transition-colors">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>Add Site</span>
+                        </button>
+                        <button id="downloadSitesCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                            <span>Export CSV</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[460px]">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="bg-slate-900/90 sticky top-0 z-10 border-b border-bordercol text-slate-400 text-[11px] uppercase tracking-wider font-mono">
+                            <tr>
+                                <th class="py-3 px-4 sm:px-6 sortable-site cursor-pointer hover:text-slate-100" data-sort="name">Site Name <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 sortable-site cursor-pointer hover:text-slate-100" data-sort="region">Region <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-site cursor-pointer hover:text-slate-100" data-sort="days">Active Days <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-site cursor-pointer hover:text-slate-100" data-sort="share">% of Days <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 sortable-site cursor-pointer hover:text-slate-100" data-sort="first">First Active <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 sortable-site cursor-pointer hover:text-slate-100" data-sort="last">Last Active <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-site cursor-pointer hover:text-slate-100" data-sort="status">Status <span class="site-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 sm:px-6 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sitesTableBody" class="divide-y divide-bordercol/50 font-mono text-slate-200">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div><!-- End #sitesSection -->
+
+        <!-- ======================================================= -->
+        <!-- DAILY DATA SECTION                                      -->
+        <!-- ======================================================= -->
+        <div id="dailySection" class="hidden space-y-6">
+            <section class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-100">Daily Attack Log</h2>
+                    <p class="text-xs font-mono text-slate-400 mt-0.5">
+                        Inspect day-by-day launches, jet-powered drones, interceptions, and active launch sites
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span id="dailyRecordCountBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-slate-800/80 text-slate-300 border border-slate-700/80">0 days</span>
+                    <button id="downloadDailyCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-emerald-400"></i>
+                        <span>Export CSV</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Empty Prompt (when no daily rows are loaded yet) -->
+            <div id="dailyEmptyState" class="hidden py-12 px-4 text-center rounded-xl border border-dashed border-slate-700 bg-cardbg space-y-3">
+                <i data-lucide="calendar-search" class="w-9 h-9 text-amber-400/70 mx-auto"></i>
+                <div class="text-sm font-semibold text-slate-200">No Daily Rows Loaded Yet</div>
+                <p class="text-xs text-slate-400 max-w-md mx-auto">
+                    Upload your daily <span class="font-mono text-slate-300">Shahed Numbers.xlsx</span> or <span class="font-mono text-slate-300">Shahed Launch sites.xlsx</span> file (or use the <span class="font-mono text-emerald-300">Add Day</span> button) to browse day-by-day metrics and active launch sites here.
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button type="button" onclick="openAddDayModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-medium text-emerald-300 transition-colors">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        <span>Add Day</span>
+                    </button>
+                    <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors">
+                        <i data-lucide="upload" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Upload Data (.xlsx/.csv)</span>
+                        <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleFileUpload(event)">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Daily Table Container -->
+            <section id="dailyTableCard" class="bg-cardbg border border-bordercol rounded-xl overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-bordercol flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input id="dailySearch" type="text" placeholder="Search date or site..." class="bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs font-mono text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/60 w-48 sm:w-56">
+                        </div>
+                        <input id="dailyMonthFilter" type="month" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-amber-500/60">
+                        <button id="clearDailyFiltersBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition-colors">Clear</button>
+                    </div>
+                    <span class="text-[11px] font-mono text-slate-500">Click column headers to sort</span>
+                </div>
+                <div class="overflow-x-auto max-h-[540px]">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="bg-slate-900/90 sticky top-0 z-10 border-b border-bordercol text-slate-400 text-[11px] uppercase tracking-wider font-mono">
+                            <tr>
+                                <th class="py-3 px-4 sm:px-6 sortable-daily cursor-pointer hover:text-slate-100" data-sort="date">Date <span class="daily-sort-ind ml-1">↓</span></th>
+                                <th class="py-3 px-3 text-right sortable-daily cursor-pointer hover:text-slate-100" data-sort="launched">Launched <span class="daily-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-daily cursor-pointer hover:text-slate-100" data-sort="intercepted">Intercepted <span class="daily-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-daily cursor-pointer hover:text-slate-100" data-sort="jet_powered">Jet-Powered <span class="daily-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-3 text-right sortable-daily cursor-pointer hover:text-slate-100" data-sort="rate">Rate (%) <span class="daily-sort-ind ml-1">↕</span></th>
+                                <th class="py-3 px-4 sm:px-6">Active Launch Sites</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dailyTableBody" class="divide-y divide-bordercol/50 font-mono text-slate-200">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div><!-- End #dailySection -->
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-bordercol bg-slate-950/60 py-5 px-4 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>Shahed Launch Tracker (2022–2026) &bull; Self-Contained OSINT Analytics Dashboard</span>
+            <span class="font-mono">Source: Shahed Numbers.xlsx (Uploaded Dataset)</span>
+        </div>
+    </footer>
+
+    <!-- Add Daily Entry Modal -->
+    <div id="addDayModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-xl bg-cardbg border border-bordercol rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 border-b border-bordercol flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 id="addDayModalTitle" class="text-sm sm:text-base font-semibold text-slate-100">Add Daily Attack Entry</h3>
+                        <p class="text-[11px] text-slate-400">Updates Overview KPIs, charts, tables &amp; Launch Sites live</p>
+                    </div>
+                </div>
+                <button id="closeAddDayBtn" type="button" class="text-slate-400 hover:text-slate-100 p-1 rounded-lg hover:bg-slate-800 transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="addDayForm" class="p-5 space-y-4 overflow-y-auto">
+                <div id="addDayError" class="hidden px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label for="addDayDate" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-1">Date</label>
+                        <input id="addDayDate" type="date" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500/60">
+                    </div>
+                    <div>
+                        <label for="addDayLaunched" class="block text-[11px] font-mono uppercase tracking-wider text-red-400 mb-1">Total Launched</label>
+                        <input id="addDayLaunched" type="number" min="0" step="1" placeholder="e.g. 165" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-red-500/60">
+                    </div>
+                    <div>
+                        <label for="addDayJets" class="block text-[11px] font-mono uppercase tracking-wider text-blue-400 mb-1">Jet-Powered</label>
+                        <input id="addDayJets" type="number" min="0" step="1" placeholder="e.g. 24" value="0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-blue-500/60">
+                    </div>
+                    <div>
+                        <label for="addDayIntercepted" class="block text-[11px] font-mono uppercase tracking-wider text-emerald-400 mb-1">Intercepted</label>
+                        <input id="addDayIntercepted" type="number" min="0" step="1" placeholder="e.g. 142" required class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-emerald-500/60">
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Active Launch Sites</span>
+                        <div class="flex items-center gap-2 text-[11px] font-mono">
+                            <span id="addDaySiteCount" class="text-slate-400">0 selected</span>
+                            <button type="button" id="addDayClearSitesBtn" class="text-slate-400 hover:text-slate-200 underline">Clear</button>
+                        </div>
+                    </div>
+                    <div id="addDaySitesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto p-2 rounded-xl bg-slate-900/70 border border-bordercol">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-bordercol">
+                    <button id="cancelAddDayBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition-colors">Cancel</button>
+                    <button id="saveDaySubmitBtn" type="submit" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition-colors">Save Daily Entry</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Paste Data Modal -->
+    <div id="pasteDataModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-2xl bg-cardbg border border-bordercol rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="px-5 py-4 border-b border-bordercol flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                        <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold text-slate-100">Paste Spreadsheet Data</h3>
+                        <p class="text-[11px] text-slate-400">Paste directly from Excel, Google Sheets (tab-separated), or CSV</p>
+                    </div>
+                </div>
+                <button id="closePasteDataBtn" type="button" class="text-slate-400 hover:text-slate-100 p-1 rounded-lg hover:bg-slate-800 transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form id="pasteDataForm" class="p-5 space-y-4 overflow-y-auto">
+                <div id="pasteDataError" class="hidden px-3 py-2 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs"></div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <label for="pasteDataType" class="text-slate-300 font-medium">Data Type</label>
+                    <select id="pasteDataType" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-500/60">
+                        <option value="auto">Auto-detect (Headers or Columns)</option>
+                        <option value="launch">Launch Data (Date, Launched, Jet-Powered, Intercepted)</option>
+                        <option value="sites">Launch Sites (Date + site columns)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <textarea id="pasteDataInput" rows="10" placeholder="Example (copied from Excel or CSV):&#10;1-Oct-26	107	63	87&#10;2-Oct-26	108	47	88&#10;3-Oct-26	157	45	131" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-xs font-mono text-slate-100 placeholder-slate-600 focus:outline-none focus:border-sky-500/60 resize-y"></textarea>
+                    <p class="text-[11px] text-slate-500 mt-1.5">
+                        Supports optional header rows, tab-separated Excel selections, or comma-separated CSV rows.
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-bordercol">
+                    <button id="cancelPasteDataBtn" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-300 transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition-colors">Import Pasted Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Cloud storage setup (falls back gracefully if config is unavailable)
+        let db = null;
+        let auth = null;
+        let cloudUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'shahed-tracker-default';
+
+        async function initCloudStorage() {
+            try {
+                if (typeof __firebase_config === 'undefined') return false;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    cloudUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    cloudUser = cred.user;
+                }
+                return !!cloudUser;
+            } catch (err) {
+                console.warn('Cloud storage init failed:', err);
+                return false;
+            }
+        }
+
+        // Expose functions used by inline HTML event handlers on window
+        window.hideBanner = () => hideBanner();
+        window.openAddDayModal = () => openAddDayModal();
+        window.openEditDayModal = (d) => openEditDayModal(d);
+        window.selectSite = (n, z) => selectSite(n, z);
+        window.toggleMomCustomSite = (n) => toggleMomCustomSite(n);
+        window.deleteLaunchSite = (n) => deleteLaunchSite(n);
+        window.updateAddDaySiteCount = () => updateAddDaySiteCount();
+        window.handleFileUpload = (e) => handleFileUpload(e);
+        window.handleSitesFileUpload = (e) => handleSitesFileUpload(e);
+
+        // --- 1. INITIAL EMPTY DATASET (Upload Excel/CSV or Add Day) ---
+        let yearlyData = [];
+
+        let monthlyData = [];
+
+        let weekdayData = [
+            { day: "Mon", launched: 0, avg: 0 },
+            { day: "Tue", launched: 0, avg: 0 },
+            { day: "Wed", launched: 0, avg: 0 },
+            { day: "Thu", launched: 0, avg: 0 },
+            { day: "Fri", launched: 0, avg: 0 },
+            { day: "Sat", launched: 0, avg: 0 },
+            { day: "Sun", launched: 0, avg: 0 }
+        ];
+
+        // --- 1B. PRE-LOADED EXACT LAUNCH SITES DATASET (Shahed Launch sites.xlsx) ---
+        const SITE_TOTAL_ATTACK_DAYS_DEFAULT = 1107;
+        let siteTotalAttackDays = SITE_TOTAL_ATTACK_DAYS_DEFAULT;
+
+        const REGION_COLORS = {
+            "Russia": "#f59e0b",
+            "Crimea": "#22d3ee",
+            "Occupied": "#f43f5e",
+            "Belarus/Azov": "#34d399"
+        };
+
+        const DEFAULT_SITE_COORDS = {
+            "Primorsko-Akhtarsk": { lat: 46.048, lon: 38.234, region: "Russia" },
+            "Kursk": { lat: 51.750, lon: 36.295, region: "Russia" },
+            "Orel": { lat: 52.934, lon: 36.000, region: "Russia" },
+            "Millerovo": { lat: 48.953, lon: 40.296, region: "Russia" },
+            "Bryansk": { lat: 53.214, lon: 34.176, region: "Russia" },
+            "Gvardiyske - Crimea": { lat: 45.116, lon: 33.977, region: "Crimea" },
+            "Cape Chauda - Crimea": { lat: 45.004, lon: 35.845, region: "Crimea" },
+            "Donetsk": { lat: 48.016, lon: 37.803, region: "Occupied" },
+            "Shatalovo": { lat: 54.340, lon: 32.473, region: "Russia" },
+            "Yeysk": { lat: 46.680, lon: 38.210, region: "Russia" },
+            "Balaklava - Crimea": { lat: 44.500, lon: 33.600, region: "Crimea" },
+            "Belgorod": { lat: 50.643, lon: 36.590, region: "Russia" },
+            "Primorsk - Zaporizhia": { lat: 46.727, lon: 36.345, region: "Occupied" },
+            "Sea of Azov": { lat: 46.100, lon: 36.800, region: "Belarus/Azov" },
+            "Kacha - Crimea": { lat: 44.779, lon: 33.573, region: "Crimea" },
+            "Seshcha": { lat: 53.719, lon: 33.337, region: "Russia" },
+            "Belarus": { lat: 52.400, lon: 30.980, region: "Belarus/Azov" },
+            "Berdyansk - Zaporizhia": { lat: 46.774, lon: 36.790, region: "Occupied" },
+            "Belbek - Crimea": { lat: 44.692, lon: 33.575, region: "Crimea" },
+            "Shakhty": { lat: 47.709, lon: 40.214, region: "Russia" }
+        };
+
+        let launchSitesData = [
+            { name: "Primorsko-Akhtarsk", days: 832, first: "2022-12-07", last: "2026-12-17", lat: 46.048, lon: 38.234, region: "Russia" },
+            { name: "Kursk", days: 753, first: "2022-10-10", last: "2026-12-16", lat: 51.750, lon: 36.295, region: "Russia" },
+            { name: "Orel", days: 631, first: "2024-09-26", last: "2026-12-17", lat: 52.934, lon: 36.000, region: "Russia" },
+            { name: "Millerovo", days: 581, first: "2024-11-25", last: "2026-12-17", lat: 48.953, lon: 40.296, region: "Russia" },
+            { name: "Bryansk", days: 428, first: "2023-02-27", last: "2026-12-16", lat: 53.214, lon: 34.176, region: "Russia" },
+            { name: "Gvardiyske - Crimea", days: 352, first: "2025-03-28", last: "2026-12-17", lat: 45.116, lon: 33.977, region: "Crimea" },
+            { name: "Cape Chauda - Crimea", days: 348, first: "2022-10-17", last: "2026-12-03", lat: 45.004, lon: 35.845, region: "Crimea" },
+            { name: "Donetsk", days: 219, first: "2025-07-14", last: "2026-12-14", lat: 48.016, lon: 37.803, region: "Occupied" },
+            { name: "Shatalovo", days: 212, first: "2025-02-06", last: "2026-12-16", lat: 54.340, lon: 32.473, region: "Russia" },
+            { name: "Yeysk", days: 38, first: "2023-09-11", last: "2024-10-22", lat: 46.680, lon: 38.210, region: "Russia" },
+            { name: "Balaklava - Crimea", days: 16, first: "2023-12-12", last: "2025-11-25", lat: 44.500, lon: 33.600, region: "Crimea" },
+            { name: "Belgorod", days: 6, first: "2024-02-19", last: "2026-09-22", lat: 50.643, lon: 36.590, region: "Russia" },
+            { name: "Primorsk - Zaporizhia", days: 5, first: "2025-03-23", last: "2025-05-11", lat: 46.727, lon: 36.345, region: "Occupied" },
+            { name: "Sea of Azov", days: 5, first: "2026-09-13", last: "2026-10-14", lat: 46.100, lon: 36.800, region: "Belarus/Azov" },
+            { name: "Kacha - Crimea", days: 5, first: "2025-09-28", last: "2026-06-21", lat: 44.779, lon: 33.573, region: "Crimea" },
+            { name: "Seshcha", days: 3, first: "2023-05-08", last: "2024-07-31", lat: 53.719, lon: 33.337, region: "Russia" },
+            { name: "Belarus", days: 3, first: "2022-09-20", last: "2022-11-17", lat: 52.400, lon: 30.980, region: "Belarus/Azov" },
+            { name: "Berdyansk - Zaporizhia", days: 2, first: "2024-05-04", last: "2024-12-22", lat: 46.774, lon: 36.790, region: "Occupied" },
+            { name: "Belbek - Crimea", days: 1, first: "2023-12-11", last: "2023-12-11", lat: 44.692, lon: 33.575, region: "Crimea" },
+            { name: "Shakhty", days: 1, first: "2025-10-10", last: "2025-10-10", lat: 47.709, lon: 40.214, region: "Russia" }
+        ];
+
+        // Daily records populated when user uploads Shahed Launch sites.xlsx/csv
+        let dailySiteRecords = {}; // { 'YYYY-MM-DD': ['Primorsko-Akhtarsk', 'Kursk', ...] }
+        let dailyMetricsRecords = {}; // { 'YYYY-MM-DD': { launched, intercepted, jet_powered } }
+
+        // --- 2. GLOBAL STATE ---
+        let activeTab = "overview";
+        let selectedYear = "ALL";
+        let sortColumn = "Month";
+        let sortAsc = false; // Show latest first by default
+        let searchQuery = "";
+        let dailySortCol = "date";
+        let dailySortAsc = false;
+        let dailySearchQuery = "";
+        let dailyMonthFilter = "";
+        let showForecast = true;
+        let editingDayDate = null;
+
+        // Launch Sites tab state
+        let selectedRegion = "ALL";
+        let selectedSiteName = null;
+        let siteSortCol = "days";
+        let siteSortAsc = false;
+        let siteSearchQuery = "";
+        let siteStatusFilter = "ALL";
+        let selectedDailyDate = null;
+        let momDisplayMode = "chart";
+        let momCustomSites = [];
+        let sitesMap = null;
+        let siteMarkersLayer = null;
+        let siteMarkersByName = {};
+
+        // Chart.js instances registry
+        const charts = {};
+
+        // --- 2B. HYBRID PERSISTENCE (Cloud Storage + IndexedDB / localStorage fallback) ---
+        const STORAGE_KEY = 'shahed_tracker_state_v1';
+
+        function openIdb() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+                const req = indexedDB.open('ShahedTrackerDB', 1);
+                req.onupgradeneeded = () => {
+                    const idb = req.result;
+                    if (!idb.objectStoreNames.contains('state')) {
+                        idb.createObjectStore('state');
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function saveToBrowser(payload) {
+            // Try IndexedDB first (handles much larger datasets than localStorage)
+            try {
+                const idb = await openIdb();
+                await new Promise((resolve, reject) => {
+                    const tx = idb.transaction('state', 'readwrite');
+                    tx.objectStore('state').put(payload, STORAGE_KEY);
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                });
+                return true;
+            } catch (e) {
+                console.warn('IndexedDB save failed, trying localStorage:', e);
+            }
+            // Fallback to localStorage
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                return true;
+            } catch (e) {
+                console.warn('localStorage save failed:', e);
+                return false;
+            }
+        }
+
+        async function loadFromBrowser() {
+            try {
+                const idb = await openIdb();
+                const data = await new Promise((resolve, reject) => {
+                    const tx = idb.transaction('state', 'readonly');
+                    const req = tx.objectStore('state').get(STORAGE_KEY);
+                    req.onsuccess = () => resolve(req.result || null);
+                    req.onerror = () => reject(req.error);
+                });
+                if (data) return data;
+            } catch (e) {
+                console.warn('IndexedDB load failed, trying localStorage:', e);
+            }
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        async function saveState() {
+            const payload = {
+                yearlyData,
+                monthlyData,
+                weekdayData,
+                launchSitesData,
+                siteTotalAttackDays,
+                dailySiteRecords: JSON.stringify(dailySiteRecords),
+                dailyMetricsRecords: JSON.stringify(dailyMetricsRecords),
+                dateRangeHTML: document.getElementById('dateRangeBadge')?.innerHTML || null,
+                sitesDateRangeText: document.getElementById('sitesDateRangeText')?.textContent || null,
+                updatedAt: new Date().toISOString()
+            };
+
+            let saved = false;
+            if (db && cloudUser) {
+                try {
+                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'tracker_state', 'current');
+                    await setDoc(ref, payload);
+                    saved = true;
+                } catch (err) {
+                    console.warn('Could not save to cloud storage:', err);
+                }
+            }
+            if (!saved) {
+                saved = await saveToBrowser(payload);
+            }
+            return saved;
+        }
+
+        function applySavedState(saved) {
+            if (!saved || typeof saved !== 'object') return false;
+
+            if (Array.isArray(saved.yearlyData)) yearlyData = saved.yearlyData;
+            if (Array.isArray(saved.monthlyData)) monthlyData = saved.monthlyData;
+            if (Array.isArray(saved.weekdayData)) weekdayData = saved.weekdayData;
+            if (Array.isArray(saved.launchSitesData)) launchSitesData = saved.launchSitesData;
+            if (typeof saved.siteTotalAttackDays === 'number') siteTotalAttackDays = saved.siteTotalAttackDays;
+            if (saved.dailySiteRecords) {
+                dailySiteRecords = typeof saved.dailySiteRecords === 'string'
+                    ? JSON.parse(saved.dailySiteRecords)
+                    : saved.dailySiteRecords;
+            }
+            if (saved.dailyMetricsRecords) {
+                dailyMetricsRecords = typeof saved.dailyMetricsRecords === 'string'
+                    ? JSON.parse(saved.dailyMetricsRecords)
+                    : saved.dailyMetricsRecords;
+            }
+
+            if (saved.dateRangeHTML) {
+                const badge = document.getElementById('dateRangeBadge');
+                if (badge) badge.innerHTML = saved.dateRangeHTML;
+            }
+            if (saved.sitesDateRangeText) {
+                const rangeEl = document.getElementById('sitesDateRangeText');
+                if (rangeEl) rangeEl.textContent = saved.sitesDateRangeText;
+            }
+            const sitesDaysEl = document.getElementById('sitesTotalDaysText');
+            if (sitesDaysEl) sitesDaysEl.textContent = fmt(siteTotalAttackDays);
+            const navBadge = document.getElementById('navSiteCountBadge');
+            if (navBadge) navBadge.textContent = String(launchSitesData.length);
+
+            if (Object.keys(dailySiteRecords).length > 0) {
+                const panel = document.getElementById('dailyDrilldownPanel');
+                if (panel) panel.classList.remove('hidden');
+                const countEl = document.getElementById('dailyDrilldownCount');
+                if (countEl) countEl.textContent = `${Object.keys(dailySiteRecords).length} days loaded`;
+            }
+            return true;
+        }
+
+        async function loadState() {
+            try {
+                const ready = await initCloudStorage();
+                if (ready && db && cloudUser) {
+                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'tracker_state', 'current');
+                    const snap = await getDoc(ref);
+                    if (snap.exists() && applySavedState(snap.data())) {
+                        return true;
+                    }
+                }
+            } catch (err) {
+                console.warn('Could not load saved tracker state from cloud:', err);
+            }
+            const localSaved = await loadFromBrowser();
+            return applySavedState(localSaved);
+        }
+
+        // --- 3. FORMATTING HELPERS ---
+        function fmt(n) {
+            if (n === null || n === undefined || isNaN(n)) return '0';
+            return Number(n).toLocaleString('en-US');
+        }
+
+        function isIncompleteMonth(monthStr, recordedDays, maxDateStr) {
+            if (!monthStr) return false;
+            const [y, m] = monthStr.split('-').map(Number);
+            const daysInMonth = new Date(y, m, 0).getDate();
+            if (maxDateStr && maxDateStr.startsWith(monthStr)) {
+                const maxDay = Number(maxDateStr.slice(8, 10));
+                if (maxDay < daysInMonth) return true;
+            }
+            if (typeof recordedDays === 'number' && recordedDays > 0 && recordedDays < daysInMonth - 2) {
+                return true;
+            }
+            return false;
+        }
+
+        function showBanner(msg, type = 'info') {
+            const banner = document.getElementById('statusBanner');
+            const box = banner.firstElementChild;
+            const icon = document.getElementById('statusIcon');
+            const message = document.getElementById('statusMessage');
+
+            banner.classList.remove('hidden');
+            if (type === 'success') {
+                box.className = 'flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm bg-emerald-500/10 border-emerald-500/30 text-emerald-200';
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            } else if (type === 'error') {
+                box.className = 'flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm bg-rose-500/10 border-rose-500/30 text-rose-200';
+                icon.setAttribute('data-lucide', 'alert-circle');
+            } else {
+                box.className = 'flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-xs sm:text-sm bg-sky-500/10 border-sky-500/30 text-sky-200';
+                icon.setAttribute('data-lucide', 'info');
+            }
+            message.textContent = msg;
+            lucide.createIcons();
+        }
+
+        function hideBanner() {
+            document.getElementById('statusBanner').classList.add('hidden');
+        }
+
+        // Dynamically detect months with launches but missing/zero interceptions
+        function getMissingInterceptionMonths() {
+            return monthlyData.filter(m => m.launched > 0 && m.intercepted === 0).map(m => m.Month);
+        }
+
+        function updateCaveatUI() {
+            const caveatBanner = document.getElementById('caveatBanner');
+            const rateChartBadge = document.getElementById('rateChartBadge');
+            const rateChartSubtitle = document.getElementById('rateChartSubtitle');
+
+            if (!caveatBanner || !rateChartBadge || !rateChartSubtitle) return;
+
+            caveatBanner.classList.add('hidden');
+            rateChartBadge.classList.add('hidden');
+            rateChartSubtitle.textContent = 'Monthly percentage of launched drones intercepted across all reported months.';
+        }
+
+        // --- 5. UPDATE KPI CARDS ---
+        function updateKPIs() {
+            if (!document.getElementById('kpiLaunched')) return;
+            const missingMonths = getMissingInterceptionMonths();
+            const hasMissing = missingMonths.length > 0;
+            const lastMonth = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].Month : '';
+
+            if (selectedYear === "ALL") {
+                const totalL = yearlyData.reduce((s, d) => s + d.launched, 0);
+                const totalI = yearlyData.reduce((s, d) => s + d.intercepted, 0);
+                const totalD = yearlyData.reduce((s, d) => s + d.days, 0);
+                const rate = totalL > 0 ? ((totalI / totalL) * 100).toFixed(1) : "0.0";
+                const avg = totalD > 0 ? (totalL / totalD).toFixed(1) : "0.0";
+
+                document.getElementById('kpiLaunched').textContent = fmt(totalL);
+                document.getElementById('kpiLaunchedSub').textContent = `Avg: ${avg} / attack day`;
+
+                document.getElementById('kpiIntercepted').textContent = fmt(totalI);
+                document.getElementById('kpiInterceptedSub').textContent = hasMissing
+                    ? `${missingMonths.length} month(s) missing data`
+                    : `Full dataset reported thru ${lastMonth}`;
+
+                document.getElementById('kpiRate').textContent = `${rate}%`;
+                document.getElementById('kpiRateSub').textContent = hasMissing
+                    ? `Missing int.: ${missingMonths.slice(0, 2).join(', ')}${missingMonths.length > 2 ? '…' : ''}`
+                    : `All loaded months reported`;
+
+                document.getElementById('kpiDays').textContent = fmt(totalD);
+                document.getElementById('kpiDaysSub').textContent = `${monthlyData.length} months covered`;
+
+                // Peak across all years
+                const peakYr = yearlyData.length > 0 ? [...yearlyData].sort((a, b) => b.max_day - a.max_day)[0] : null;
+                document.getElementById('kpiPeak').textContent = peakYr ? fmt(peakYr.max_day) : '—';
+                document.getElementById('kpiPeakSub').textContent = peakYr
+                    ? (peakYr.max_int ? `${peakYr.max_date} (${fmt(peakYr.max_int)} int.)` : `${peakYr.max_date || peakYr.year}`)
+                    : 'No data loaded';
+                document.getElementById('kpiPeakSub').title = peakYr
+                    ? (peakYr.max_int ? `${peakYr.max_date} — ${peakYr.max_day} launched, ${peakYr.max_int} intercepted` : `${peakYr.max_date || peakYr.year}`)
+                    : '';
+            } else {
+                const yr = yearlyData.find(d => d.year === selectedYear);
+                if (!yr) {
+                    document.getElementById('kpiLaunched').textContent = '0';
+                    document.getElementById('kpiLaunchedSub').textContent = 'No data for year';
+                    document.getElementById('kpiIntercepted').textContent = '0';
+                    document.getElementById('kpiInterceptedSub').textContent = '—';
+                    document.getElementById('kpiRate').textContent = '0.0%';
+                    document.getElementById('kpiRateSub').textContent = '—';
+                    document.getElementById('kpiDays').textContent = '0';
+                    document.getElementById('kpiDaysSub').textContent = '0 months logged';
+                    document.getElementById('kpiPeak').textContent = '—';
+                    document.getElementById('kpiPeakSub').textContent = '—';
+                    return;
+                }
+                const monthsInYr = monthlyData.filter(m => m.Month.startsWith(selectedYear));
+                const missingInYr = monthsInYr.filter(m => m.launched > 0 && m.intercepted === 0).map(m => m.Month);
+
+                document.getElementById('kpiLaunched').textContent = fmt(yr.launched);
+                document.getElementById('kpiLaunchedSub').textContent = `Avg: ${yr.avg_day.toFixed(1)} / attack day`;
+
+                document.getElementById('kpiIntercepted').textContent = fmt(yr.intercepted);
+                document.getElementById('kpiInterceptedSub').textContent = missingInYr.length > 0
+                    ? `Missing: ${missingInYr.join(', ')}`
+                    : `Full year reported`;
+
+                document.getElementById('kpiRate').textContent = `${yr.rate.toFixed(1)}%`;
+                document.getElementById('kpiRateSub').textContent = missingInYr.length > 0
+                    ? `Impacted by ${missingInYr.length} blank month(s)`
+                    : `Reported interception rate`;
+
+                document.getElementById('kpiDays').textContent = fmt(yr.days);
+                document.getElementById('kpiDaysSub').textContent = `${monthsInYr.length} months logged`;
+
+                document.getElementById('kpiPeak').textContent = fmt(yr.max_day);
+                document.getElementById('kpiPeakSub').textContent = yr.max_int
+                    ? `${yr.max_date} (${fmt(yr.max_int)} int.)`
+                    : `Peak day in ${yr.year}`;
+            }
+        }
+
+        // --- 6. RENDER CHARTS ---
+        function renderMonthlyChart() {
+            const canvas = document.getElementById('monthlyTrendChart');
+            if (!canvas) return;
+            const filtered = selectedYear === "ALL"
+                ? monthlyData
+                : monthlyData.filter(d => d.Month.startsWith(selectedYear));
+
+            const latestMonth = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].Month : '';
+
+            // Compute run-rate forecasted values for incomplete months (e.g. 2026-12 with 17/31 days)
+            const chartRows = filtered.map(row => {
+                const isPartial = showForecast && row.Month === latestMonth && isIncompleteMonth(row.Month, row.days, null);
+                if (!isPartial || !row.days || row.days <= 0) {
+                    return { ...row, isForecast: false, forecastLaunched: row.launched, forecastIntercepted: row.intercepted, forecastJet: row.jet_powered || 0, daysInMonth: null };
+                }
+                const [y, m] = row.Month.split('-').map(Number);
+                const daysInMonth = new Date(y, m, 0).getDate();
+                const factor = daysInMonth / row.days;
+                return {
+                    ...row,
+                    isForecast: true,
+                    daysInMonth,
+                    forecastLaunched: Math.round(row.launched * factor),
+                    forecastIntercepted: Math.round(row.intercepted * factor),
+                    forecastJet: Math.round((row.jet_powered || 0) * factor)
+                };
+            });
+
+            const subtitleEl = document.getElementById('monthlyChartSubtitle');
+            if (subtitleEl) {
+                const hasForecast = chartRows.some(r => r.isForecast);
+                subtitleEl.textContent =
+                    filtered.length > 0
+                        ? `${filtered[0].Month} to ${filtered[filtered.length - 1].Month}${hasForecast ? ' (dashed = run-rate forecast)' : ''}`
+                        : "No data";
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (charts.monthly) charts.monthly.destroy();
+            charts.monthly = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartRows.map(d => d.isForecast ? `${d.Month}*` : d.Month),
+                    datasets: [
+                        {
+                            label: 'Jet-Powered',
+                            data: chartRows.map(d => d.forecastJet),
+                            backgroundColor: chartRows.map(d => d.isForecast ? 'rgba(59, 130, 246, 0.35)' : '#3b82f6'),
+                            borderColor: chartRows.map(d => d.isForecast ? '#3b82f6' : 'transparent'),
+                            borderWidth: chartRows.map(d => d.isForecast ? 1.5 : 0),
+                            borderRadius: 3,
+                            stack: 'launched',
+                            barPercentage: 0.85,
+                            categoryPercentage: 0.82
+                        },
+                        {
+                            label: 'Standard Launched',
+                            data: chartRows.map(d => Math.max(0, d.forecastLaunched - d.forecastJet)),
+                            backgroundColor: chartRows.map(d => d.isForecast ? 'rgba(239, 68, 68, 0.35)' : '#ef4444'),
+                            borderColor: chartRows.map(d => d.isForecast ? '#ef4444' : 'transparent'),
+                            borderWidth: chartRows.map(d => d.isForecast ? 1.5 : 0),
+                            borderRadius: 3,
+                            stack: 'launched',
+                            barPercentage: 0.85,
+                            categoryPercentage: 0.82
+                        },
+                        {
+                            label: 'Intercepted',
+                            data: chartRows.map(d => d.forecastIntercepted),
+                            backgroundColor: chartRows.map(d => d.isForecast ? 'rgba(16, 185, 129, 0.35)' : '#10b981'),
+                            borderColor: chartRows.map(d => d.isForecast ? '#10b981' : 'transparent'),
+                            borderWidth: chartRows.map(d => d.isForecast ? 1.5 : 0),
+                            borderRadius: 3,
+                            stack: 'intercepted',
+                            barPercentage: 0.85,
+                            categoryPercentage: 0.82
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            padding: 12,
+                            callbacks: {
+                                afterBody: function(items) {
+                                    const idx = items[0].dataIndex;
+                                    const row = chartRows[idx];
+                                    const lines = [];
+                                    if (row.isForecast) {
+                                        lines.push(`Forecasted Launched: ~${fmt(row.forecastLaunched)} (${fmt(row.launched)} actual in ${row.days}/${row.daysInMonth}d)`);
+                                        if (row.intercepted > 0) {
+                                            lines.push(`Forecasted Intercepted: ~${fmt(row.forecastIntercepted)} (${fmt(row.intercepted)} actual)`);
+                                        }
+                                        if ((row.jet_powered || 0) > 0) {
+                                            lines.push(`Forecasted Jet-Powered: ~${fmt(row.forecastJet)} (${fmt(row.jet_powered)} actual)`);
+                                        }
+                                    } else {
+                                        lines.push(`Total Launched: ${fmt(row.launched)}`);
+                                        lines.push(`Attack Days: ${row.days}`);
+                                    }
+                                    lines.push(`Interception Rate: ${row.intercept_rate.toFixed(1)}%`);
+                                    if ((row.jet_powered || 0) > 0 && row.launched > 0) {
+                                        const pct = ((row.jet_powered / row.launched) * 100).toFixed(1);
+                                        lines.push(`Jet-Powered Share: ${pct}%`);
+                                    }
+                                    if (row.launched > 0 && row.intercepted === 0) {
+                                        lines.push(`⚠ Note: No interception data reported`);
+                                    }
+                                    return lines;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: {
+                                maxRotation: 45,
+                                autoSkip: true,
+                                maxTicksLimit: 18
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' },
+                            ticks: {
+                                callback: v => v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderAnnualChart() {
+            const canvas = document.getElementById('annualEscalationChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (charts.annual) charts.annual.destroy();
+            charts.annual = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: yearlyData.map(d => d.year),
+                    datasets: [
+                        {
+                            label: 'Launched',
+                            data: yearlyData.map(d => d.launched),
+                            backgroundColor: yearlyData.map(d => (selectedYear === "ALL" || selectedYear === d.year) ? '#f59e0b' : 'rgba(245, 158, 11, 0.25)'),
+                            borderRadius: 4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Intercepted',
+                            data: yearlyData.map(d => d.intercepted),
+                            backgroundColor: yearlyData.map(d => (selectedYear === "ALL" || selectedYear === d.year) ? '#10b981' : 'rgba(16, 185, 129, 0.25)'),
+                            borderRadius: 4,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Avg Drones / Attack Day',
+                            data: yearlyData.map(d => d.avg_day),
+                            type: 'line',
+                            borderColor: '#38bdf8',
+                            backgroundColor: '#38bdf8',
+                            borderWidth: 2,
+                            pointRadius: 4,
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, padding: 14, color: '#cbd5e1' }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: {
+                            type: 'linear',
+                            position: 'left',
+                            beginAtZero: true,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' },
+                            ticks: { callback: v => v >= 1000 ? (v / 1000) + 'k' : v }
+                        },
+                        y1: {
+                            type: 'linear',
+                            position: 'right',
+                            beginAtZero: true,
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#38bdf8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderRateChart() {
+            const canvas = document.getElementById('interceptionRateChart');
+            if (!canvas) return;
+            const filtered = selectedYear === "ALL"
+                ? monthlyData
+                : monthlyData.filter(d => d.Month.startsWith(selectedYear));
+
+            const latestMonth = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].Month : '';
+
+            const ctx = canvas.getContext('2d');
+            if (charts.rate) charts.rate.destroy();
+            charts.rate = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: filtered.map(d => d.Month),
+                    datasets: [{
+                        label: 'Interception Rate (%)',
+                        data: filtered.map(d => d.intercept_rate),
+                        borderColor: '#38bdf8',
+                        backgroundColor: 'rgba(56, 189, 248, 0.12)',
+                        borderWidth: 2,
+                        pointRadius: 2.5,
+                        pointHoverRadius: 5,
+                        tension: 0.25,
+                        fill: true,
+                        segment: {
+                            borderDash: segCtx => {
+                                const row = filtered[segCtx.p1DataIndex];
+                                if (!row) return undefined;
+                                return (row.Month === latestMonth && isIncompleteMonth(row.Month, row.days, null))
+                                    ? [5, 5]
+                                    : undefined;
+                            }
+                        }
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                label: c => {
+                                    const row = filtered[c.dataIndex];
+                                    const partial = row && row.Month === latestMonth && isIncompleteMonth(row.Month, row.days, null);
+                                    return `Rate: ${c.parsed.y.toFixed(1)}%${partial ? ' (partial month)' : ''}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 12 }
+                        },
+                        y: {
+                            min: 50,
+                            max: 100,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' },
+                            ticks: { callback: v => `${v}%` }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderWeekdayChart() {
+            const canvas = document.getElementById('weekdayChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            if (charts.weekday) charts.weekday.destroy();
+            charts.weekday = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: weekdayData.map(d => d.day),
+                    datasets: [{
+                        label: 'Avg Launched / Day',
+                        data: weekdayData.map(d => d.avg),
+                        backgroundColor: '#a78bfa',
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                afterLabel: c => `Total Launched: ${fmt(weekdayData[c.dataIndex].launched)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderYearlyTable() {
+            const tbody = document.getElementById('yearlyTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = yearlyData.map(d => {
+                const isSelected = selectedYear === d.year;
+                const rateColor = d.rate >= 85 ? 'text-emerald-400'
+                                : d.rate >= 70 ? 'text-amber-400'
+                                : 'text-rose-400';
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors ${isSelected ? 'bg-amber-500/10' : ''}">
+                        <td class="py-2.5 pr-3 font-semibold text-slate-100">${d.year}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-300">${fmt(d.days)}</td>
+                        <td class="py-2.5 px-3 text-right text-amber-400 font-medium">${fmt(d.launched)}</td>
+                        <td class="py-2.5 px-3 text-right text-emerald-400">${fmt(d.intercepted)}</td>
+                        <td class="py-2.5 px-3 text-right text-sky-400">${d.avg_day.toFixed(1)}</td>
+                        <td class="py-2.5 px-3 text-right text-rose-400">${fmt(d.max_day)}</td>
+                        <td class="py-2.5 pl-3 text-right font-semibold ${rateColor}">${d.rate.toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function getFilteredSortedMonthly() {
+            let rows = selectedYear === "ALL"
+                ? [...monthlyData]
+                : monthlyData.filter(d => d.Month.startsWith(selectedYear));
+
+            if (searchQuery.trim() !== "") {
+                const q = searchQuery.toLowerCase();
+                rows = rows.filter(r => r.Month.toLowerCase().includes(q));
+            }
+
+            rows.sort((a, b) => {
+                const vA = sortColumn === 'jet_powered' ? (a.jet_powered || 0) : a[sortColumn];
+                const vB = sortColumn === 'jet_powered' ? (b.jet_powered || 0) : b[sortColumn];
+                if (typeof vA === 'string') return sortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+                return sortAsc ? vA - vB : vB - vA;
+            });
+
+            return rows;
+        }
+
+        function renderMonthlyTable() {
+            const tbody = document.getElementById('monthlyTableBody');
+            if (!tbody) return;
+            const rows = getFilteredSortedMonthly();
+            const latestMonth = monthlyData.length > 0 ? monthlyData[monthlyData.length - 1].Month : '';
+
+            tbody.innerHTML = rows.map(r => {
+                const isPartial = r.launched > 0 && r.intercepted === 0;
+                const isUnfinished = r.Month === latestMonth && isIncompleteMonth(r.Month, r.days, null) && r.days > 0;
+                let forecastL = r.launched, forecastI = r.intercepted, forecastJ = r.jet_powered || 0, daysInMonth = null;
+                if (isUnfinished) {
+                    const [y, m] = r.Month.split('-').map(Number);
+                    daysInMonth = new Date(y, m, 0).getDate();
+                    const factor = daysInMonth / r.days;
+                    forecastL = Math.round(r.launched * factor);
+                    forecastI = Math.round(r.intercepted * factor);
+                    forecastJ = Math.round((r.jet_powered || 0) * factor);
+                }
+                const jetCount = r.jet_powered || 0;
+                const jetPct = (jetCount > 0 && r.launched > 0) ? ((jetCount / r.launched) * 100).toFixed(1) : null;
+                const rateColor = r.intercept_rate >= 85 ? 'text-emerald-400'
+                                : r.intercept_rate >= 70 ? 'text-amber-400'
+                                : 'text-rose-400';
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-2.5 px-4 sm:px-6 font-medium text-slate-100 flex items-center gap-2">
+                            ${r.Month}
+                            ${isUnfinished ? `<span title="Forecasted from ${r.days}/${daysInMonth} elapsed days" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30">Est.</span>` : ''}
+                            ${isPartial ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">No int. data</span>` : ''}
+                        </td>
+                        <td class="py-2.5 px-4 text-right text-slate-300">${fmt(r.days)}${isUnfinished ? `<span class="text-[10px] text-slate-500">/${daysInMonth}</span>` : ''}</td>
+                        <td class="py-2.5 px-4 text-right text-amber-400 font-medium">${fmt(r.launched)}${isUnfinished ? `<div class="text-[10px] text-amber-300/80">~${fmt(forecastL)} est.</div>` : ''}</td>
+                        <td class="py-2.5 px-4 text-right text-emerald-400">${fmt(r.intercepted)}${isUnfinished && r.intercepted > 0 ? `<div class="text-[10px] text-emerald-300/80">~${fmt(forecastI)} est.</div>` : ''}</td>
+                        <td class="py-2.5 px-4 text-right ${jetCount > 0 ? 'text-blue-400 font-medium' : 'text-slate-600'}">${jetCount > 0 ? `${fmt(jetCount)} <span class="text-[10px] text-blue-300/80 font-normal">(${jetPct}%)</span>` : '—'}${isUnfinished && jetCount > 0 ? `<div class="text-[10px] text-blue-300/80">~${fmt(forecastJ)} est.</div>` : ''}</td>
+                        <td class="py-2.5 px-4 sm:px-6 text-right font-semibold ${rateColor}">${r.intercept_rate.toFixed(1)}%</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Update sort indicators
+            document.querySelectorAll('th.sortable .sort-ind').forEach(el => el.textContent = '↕');
+            const activeTh = document.querySelector(`th.sortable[data-sort="${sortColumn}"] .sort-ind`);
+            if (activeTh) activeTh.textContent = sortAsc ? '↑' : '↓';
+        }
+
+        function refreshAll() {
+            updateCaveatUI();
+            updateKPIs();
+            renderMonthlyChart();
+            renderAnnualChart();
+            renderRateChart();
+            renderWeekdayChart();
+            renderYearlyTable();
+            renderMonthlyTable();
+        }
+
+        // --- 8. CSV EXPORT ---
+        function downloadCSV() {
+            const rows = getFilteredSortedMonthly();
+            const headers = ["Month", "Attack Days", "Launched", "Intercepted", "Jet-Powered", "Interception Rate (%)"];
+            const csvLines = [
+                headers.join(','),
+                ...rows.map(r => `${r.Month},${r.days},${r.launched},${r.intercepted},${r.jet_powered || 0},${r.intercept_rate.toFixed(1)}`)
+            ];
+            const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `shahed_monthly_${selectedYear.toLowerCase()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- 9. EXCEL / CSV UPLOAD PARSER (SheetJS) ---
+        function parseFlexibleDate(rawDate) {
+            if (rawDate === null || rawDate === undefined || rawDate === '') return null;
+            if (rawDate instanceof Date) {
+                return isNaN(rawDate.getTime()) ? null : rawDate;
+            }
+            // Excel serial date number (e.g. 46285)
+            if (typeof rawDate === 'number' && isFinite(rawDate)) {
+                const utcDays = Math.floor(rawDate - 25569);
+                const d = new Date(utcDays * 86400 * 1000);
+                return isNaN(d.getTime()) ? null : d;
+            }
+            const str = String(rawDate).trim();
+            if (!str) return null;
+
+            // YYYY-MM-DD or YYYY/MM/DD
+            let m = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+            if (m) {
+                const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                return isNaN(d.getTime()) ? null : d;
+            }
+            // DD/MM/YYYY or DD-MM-YYYY (with optional time suffix)
+            m = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+            if (m) {
+                const first = Number(m[1]);
+                const second = Number(m[2]);
+                let year = Number(m[3]);
+                if (year < 100) year += 2000;
+                // Assume DD/MM/YYYY unless second > 12 (then MM/DD/YYYY)
+                const day = second > 12 ? second : first;
+                const month = second > 12 ? first : second;
+                const d = new Date(year, month - 1, day);
+                return isNaN(d.getTime()) ? null : d;
+            }
+            // Fallback native Date parsing (e.g. "Sep 24, 2026" or "01 Nov 2026")
+            const fallback = new Date(str);
+            return isNaN(fallback.getTime()) ? null : fallback;
+        }
+
+        function parseFlexibleNumber(val) {
+            if (val === null || val === undefined || val === '') return 0;
+            if (typeof val === 'number') return isFinite(val) ? val : 0;
+            const cleaned = String(val).replace(/,/g, '').replace(/\s+/g, '').trim();
+            const num = parseFloat(cleaned);
+            return isFinite(num) ? num : 0;
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+
+                    let loadedSitesSummary = null;
+                    let loadedNumbersSummary = null;
+                    let lastDiagnostic = null;
+
+                    for (const sName of workbook.SheetNames) {
+                        const s = workbook.Sheets[sName];
+                        const rows2D = XLSX.utils.sheet_to_json(s, { header: 1, defval: null });
+                        if (!rows2D || rows2D.length <= 1) continue;
+
+                        // Locate the actual header row (skipping any leading blank/title rows)
+                        let headerIdx = 0;
+                        for (let i = 0; i < Math.min(rows2D.length, 50); i++) {
+                            const r = rows2D[i];
+                            if (Array.isArray(r) && r.some(cell => cell !== null && String(cell).trim() !== '' && /date|day|primorsko|kursk|launch|total|intercept|jet|banderol/i.test(String(cell)))) {
+                                headerIdx = i;
+                                break;
+                            }
+                        }
+
+                        const rawHeaders = (rows2D[headerIdx] || []).map((h, i) => (h !== null && String(h).trim() !== '') ? String(h).trim() : `Column_${i}`);
+                        const json = [];
+                        for (let i = headerIdx + 1; i < rows2D.length; i++) {
+                            const arr = rows2D[i];
+                            if (!Array.isArray(arr) || !arr.some(c => c !== null && String(c).trim() !== '')) continue;
+                            const obj = {};
+                            rawHeaders.forEach((h, idx) => { obj[h] = arr[idx] !== undefined ? arr[idx] : null; });
+                            json.push(obj);
+                        }
+
+                        if (json.length === 0) continue;
+
+                        const sampleKeys = rawHeaders;
+                        const isLaunchSitesSheet = sampleKeys.some(k => /primorsko|akhtarsk|kursk|orel|millerovo|chauda|gvardiyske/i.test(k));
+                        if (isLaunchSitesSheet) {
+                            processLaunchSitesRows(json, `${file.name} [${sName}]`);
+                            loadedSitesSummary = `${sName} (${launchSitesData.length} sites)`;
+                            continue;
+                        }
+
+                        // Match columns by header name first, falling back to positional columns
+                        const dateKey = sampleKeys.find(k => /date|day/i.test(k)) || sampleKeys[0];
+                        const launchedKey = sampleKeys.find(k => /total\s*drones?\s*launched|launch|total|fired|shahed/i.test(k)) || sampleKeys[1];
+                        const jetKey = sampleKeys.find(k => /jet|banderol/i.test(k)) || (sampleKeys.length >= 4 ? sampleKeys[2] : null);
+                        const intKey = sampleKeys.find(k => /intercept|downed|down|shot|neutral|destroy|kill/i.test(k)) || (sampleKeys.length >= 4 ? sampleKeys[3] : sampleKeys[2]);
+
+                        const monthMap = {};
+                        const yearMap = {};
+                        const wdNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                        const wdMap = {};
+                        wdNames.forEach((n, i) => { wdMap[i] = { name: n, launched: 0, days: 0 }; });
+                        const newDailyMetrics = {};
+                        let minDate = null;
+                        let maxDate = null;
+                        let validRows = 0;
+                        const validRowsList = [];
+
+                        json.forEach(row => {
+                            const d = parseFlexibleDate(row[dateKey]);
+                            if (!d || d.getFullYear() < 2022 || d.getFullYear() > 2027) return;
+
+                            const launched = parseFlexibleNumber(row[launchedKey]);
+                            const jetPowered = jetKey ? parseFlexibleNumber(row[jetKey]) : 0;
+                            const intercepted = parseFlexibleNumber(row[intKey]);
+
+                            if (launched === 0 && intercepted === 0 && jetPowered === 0) return;
+                            validRowsList.push({ d, launched, intercepted, jetPowered });
+                        });
+
+                        if (validRowsList.length === 0) {
+                            const firstRowSample = json[0] ? JSON.stringify(json[0]).slice(0, 140) : 'none';
+                            lastDiagnostic = `Sheet "${sName}" headers: [${sampleKeys.join(', ')}] | Row 1: ${firstRowSample}`;
+                            continue;
+                        }
+
+                        // Process sorted chronologically so date range & monthly ordering are exact
+                        validRowsList.sort((a, b) => a.d - b.d).forEach(({ d, launched, intercepted, jetPowered }) => {
+                            validRows += 1;
+                            if (!minDate || d < minDate) minDate = d;
+                            if (!maxDate || d > maxDate) maxDate = d;
+
+                            const y = String(d.getFullYear());
+                            const mo = String(d.getMonth() + 1).padStart(2, '0');
+                            const dy = String(d.getDate()).padStart(2, '0');
+                            const m = `${y}-${mo}`;
+                            const dStr = `${y}-${mo}-${dy}`;
+                            const wd = d.getDay();
+
+                            newDailyMetrics[dStr] = { launched, intercepted, jet_powered: jetPowered };
+
+                            if (!monthMap[m]) monthMap[m] = { Month: m, launched: 0, intercepted: 0, jet_powered: 0, days: 0 };
+                            monthMap[m].launched += launched;
+                            monthMap[m].intercepted += intercepted;
+                            monthMap[m].jet_powered += jetPowered;
+                            monthMap[m].days += 1;
+
+                            if (!yearMap[y]) yearMap[y] = { year: y, launched: 0, intercepted: 0, days: 0, max_day: 0, max_date: '', max_int: null };
+                            yearMap[y].launched += launched;
+                            yearMap[y].intercepted += intercepted;
+                            yearMap[y].days += 1;
+                            if (launched > yearMap[y].max_day) {
+                                yearMap[y].max_day = launched;
+                                yearMap[y].max_date = dStr;
+                                yearMap[y].max_int = intercepted > 0 ? intercepted : null;
+                            }
+
+                            wdMap[wd].launched += launched;
+                            wdMap[wd].days += 1;
+                        });
+
+                        const newMonthly = Object.values(monthMap).sort((a, b) => a.Month.localeCompare(b.Month)).map(m => ({
+                            ...m,
+                            intercept_rate: m.launched > 0 ? Number(((m.intercepted / m.launched) * 100).toFixed(1)) : 0.0
+                        }));
+
+                        monthlyData = newMonthly;
+                        dailyMetricsRecords = newDailyMetrics;
+                        yearlyData = Object.values(yearMap).sort((a, b) => a.year.localeCompare(b.year)).map(y => ({
+                            ...y,
+                            avg_day: y.days > 0 ? Number((y.launched / y.days).toFixed(1)) : 0,
+                            rate: y.launched > 0 ? Number(((y.intercepted / y.launched) * 100).toFixed(1)) : 0
+                        }));
+
+                        const order = [1, 2, 3, 4, 5, 6, 0]; // Mon-Sun
+                        weekdayData = order.map(i => ({
+                            day: wdMap[i].name,
+                            launched: wdMap[i].launched,
+                            avg: wdMap[i].days > 0 ? Number((wdMap[i].launched / wdMap[i].days).toFixed(1)) : 0
+                        }));
+
+                        if (minDate && maxDate) {
+                            const fmtDate = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                            document.getElementById('dateRangeBadge').innerHTML =
+                                `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>${fmtDate(minDate)} to ${fmtDate(maxDate)}`;
+                        }
+
+                        loadedNumbersSummary = `${sName} (${validRows} rows, ${newMonthly.length} months; Launched: "${launchedKey}", Intercepted: "${intKey}"${jetKey ? `, Jet: "${jetKey}"` : ''})`;
+                    }
+
+                    if (!loadedNumbersSummary && !loadedSitesSummary) {
+                        showBanner(lastDiagnostic ? `No valid rows parsed. ${lastDiagnostic}` : 'Uploaded file appears to be empty or unrecognized.', 'error');
+                        return;
+                    }
+
+                    selectedYear = "ALL";
+                    updateYearButtonUI();
+                    refreshAll();
+                    renderDailyTable();
+                    if (loadedNumbersSummary) {
+                        switchTab('overview');
+                    } else if (loadedSitesSummary) {
+                        switchTab('sites');
+                    }
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                    const parts = [];
+                    if (loadedNumbersSummary) parts.push(`Launch Data: ${loadedNumbersSummary}`);
+                    if (loadedSitesSummary) parts.push(`Launch Sites: ${loadedSitesSummary}`);
+                    saveState();
+                    showBanner(`Loaded ${file.name} — ${parts.join(' | ')}`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showBanner('Error parsing file. Please upload a valid .xlsx or .csv file.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // --- 9B. LAUNCH SITES TAB, GOOGLE MAPS & MoM COMPARISON LOGIC ---
+        function updateYearButtonUI() {
+            document.querySelectorAll('.year-btn').forEach(b => {
+                if (b.dataset.year === selectedYear) {
+                    b.className = 'year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all bg-amber-500 text-slate-950 shadow-sm';
+                } else {
+                    b.className = 'year-btn px-2.5 sm:px-3 py-1.5 rounded-md text-xs font-mono font-medium transition-all text-slate-400 hover:text-slate-100';
+                }
+            });
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            const overviewEl = document.getElementById('overviewSection');
+            const sitesEl = document.getElementById('sitesSection');
+            const dailyEl = document.getElementById('dailySection');
+
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+                if (btn.dataset.tab === tab) {
+                    btn.className = 'nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition-all bg-slate-800 text-amber-400 border border-slate-700/80 shadow-sm flex items-center gap-1.5';
+                } else {
+                    btn.className = 'nav-tab-btn px-3 py-1.5 rounded-md text-xs font-medium transition-all text-slate-400 hover:text-slate-100 flex items-center gap-1.5';
+                }
+            });
+
+            if (tab === 'sites') {
+                if (overviewEl) overviewEl.classList.add('hidden');
+                if (dailyEl) dailyEl.classList.add('hidden');
+                if (sitesEl) sitesEl.classList.remove('hidden');
+                refreshSitesUI();
+                setTimeout(() => {
+                    if (sitesMap) sitesMap.invalidateSize();
+                }, 80);
+            } else if (tab === 'daily') {
+                if (overviewEl) overviewEl.classList.add('hidden');
+                if (sitesEl) sitesEl.classList.add('hidden');
+                if (dailyEl) dailyEl.classList.remove('hidden');
+                renderDailyTable();
+            } else {
+                if (sitesEl) sitesEl.classList.add('hidden');
+                if (dailyEl) dailyEl.classList.add('hidden');
+                if (overviewEl) overviewEl.classList.remove('hidden');
+                refreshAll();
+            }
+            lucide.createIcons();
+        }
+
+        function getSiteStatus(site) {
+            if (site.days <= 6) return 'Rare/One-off';
+            if (site.last && site.last >= '2026-10-01') return 'Active';
+            return 'Dormant';
+        }
+
+        function getEnrichedSites() {
+            let list = launchSitesData.map(s => ({
+                ...s,
+                share: siteTotalAttackDays > 0 ? Number(((s.days / siteTotalAttackDays) * 100).toFixed(1)) : 0,
+                status: getSiteStatus(s)
+            }));
+            if (selectedRegion !== 'ALL') {
+                list = list.filter(s => s.region === selectedRegion);
+            }
+            if (selectedDailyDate && dailySiteRecords[selectedDailyDate]) {
+                const activeSet = new Set(dailySiteRecords[selectedDailyDate]);
+                list = list.filter(s => activeSet.has(s.name));
+            }
+            return list;
+        }
+
+        function updateSiteKPIs(sites) {
+            const totalEl = document.getElementById('siteKpiTotal');
+            if (!totalEl) return;
+            const totalSites = sites.length;
+            const coreActive = sites.filter(s => s.last && s.last >= '2026-12-01').length;
+            const topSite = [...sites].sort((a, b) => b.days - a.days)[0];
+
+            totalEl.textContent = fmt(totalSites);
+            const totalSub = document.getElementById('siteKpiTotalSub');
+            if (totalSub) totalSub.textContent = selectedRegion === 'ALL' ? 'Across all regions' : `Region: ${selectedRegion}`;
+
+            const daysEl = document.getElementById('siteKpiDays');
+            if (daysEl) daysEl.textContent = fmt(siteTotalAttackDays);
+            const daysSub = document.getElementById('siteKpiDaysSub');
+            if (daysSub) daysSub.textContent = selectedDailyDate ? `Filtered: ${selectedDailyDate}` : 'Tracked attack days';
+
+            const topEl = document.getElementById('siteKpiTop');
+            if (topEl) topEl.textContent = topSite ? topSite.name : '—';
+            const topSub = document.getElementById('siteKpiTopSub');
+            if (topSub) topSub.textContent = topSite ? `${fmt(topSite.days)} active days (${topSite.share}%)` : '—';
+
+            const coreEl = document.getElementById('siteKpiCore');
+            if (coreEl) coreEl.textContent = fmt(coreActive);
+        }
+
+        function initSitesMap() {
+            const mapEl = document.getElementById('launchSitesMap');
+            if (!mapEl || sitesMap) return;
+
+            sitesMap = L.map('launchSitesMap', {
+                center: [49.0, 36.8],
+                zoom: 5,
+                zoomControl: true
+            });
+
+            const googleHybrid = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                maxZoom: 18,
+                subdomains: ['0', '1', '2', '3'],
+                attribution: '© Google Maps'
+            }).addTo(sitesMap);
+
+            const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', {
+                maxZoom: 18,
+                subdomains: ['0', '1', '2', '3'],
+                attribution: '© Google Maps'
+            });
+
+            const googleRoad = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+                maxZoom: 18,
+                subdomains: ['0', '1', '2', '3'],
+                attribution: '© Google Maps'
+            });
+
+            const googleTerrain = L.tileLayer('https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
+                maxZoom: 18,
+                subdomains: ['0', '1', '2', '3'],
+                attribution: '© Google Maps'
+            });
+
+            L.control.layers({
+                'Google Hybrid': googleHybrid,
+                'Google Satellite': googleSat,
+                'Google Roadmap': googleRoad,
+                'Google Terrain': googleTerrain
+            }, null, { position: 'topright', collapsed: true }).addTo(sitesMap);
+
+            siteMarkersLayer = L.layerGroup().addTo(sitesMap);
+        }
+
+        function renderSitesMap(sites) {
+            if (!document.getElementById('launchSitesMap')) return;
+            initSitesMap();
+            if (!sitesMap || !siteMarkersLayer) return;
+
+            siteMarkersLayer.clearLayers();
+            siteMarkersByName = {};
+
+            const maxDays = Math.max(1, ...sites.map(s => s.days));
+            sites.forEach(s => {
+                if (typeof s.lat !== 'number' || typeof s.lon !== 'number') return;
+                const color = REGION_COLORS[s.region] || '#38bdf8';
+                const radius = Math.max(6, Math.min(26, 6 + Math.sqrt(s.days / maxDays) * 20));
+                const isSelected = selectedSiteName === s.name;
+
+                const marker = L.circleMarker([s.lat, s.lon], {
+                    radius: isSelected ? radius + 4 : radius,
+                    fillColor: color,
+                    color: isSelected ? '#ffffff' : color,
+                    weight: isSelected ? 2.5 : 1.5,
+                    opacity: selectedSiteName && !isSelected ? 0.35 : 0.95,
+                    fillOpacity: selectedSiteName && !isSelected ? 0.2 : 0.65
+                });
+
+                marker.bindPopup(`
+                    <div class="text-xs space-y-1 min-w-[180px]">
+                        <div class="font-semibold text-slate-100 text-sm">${s.name}</div>
+                        <div class="font-mono text-[11px] text-slate-400">Region: <span class="text-slate-200">${s.region}</span></div>
+                        <div class="font-mono text-[11px] text-slate-400">Active Days: <span class="text-amber-400 font-semibold">${fmt(s.days)}</span> (${s.share}%)</div>
+                        <div class="font-mono text-[11px] text-slate-400">Span: <span class="text-slate-200">${s.first} → ${s.last}</span></div>
+                        <div class="font-mono text-[11px] text-slate-400">Status: <span class="text-cyan-300">${s.status}</span></div>
+                    </div>
+                `);
+
+                marker.on('click', () => selectSite(s.name, false));
+                marker.addTo(siteMarkersLayer);
+                siteMarkersByName[s.name] = marker;
+            });
+
+            if (selectedSiteName && siteMarkersByName[selectedSiteName]) {
+                const m = siteMarkersByName[selectedSiteName];
+                sitesMap.setView(m.getLatLng(), Math.max(sitesMap.getZoom(), 7), { animate: true });
+                m.openPopup();
+            }
+        }
+
+        function selectSite(name, shouldZoom = true) {
+            selectedSiteName = (selectedSiteName === name && name !== null) ? null : name;
+            const badge = document.getElementById('selectedSiteBadge');
+            if (badge) {
+                if (selectedSiteName) {
+                    badge.textContent = `Selected: ${selectedSiteName} ×`;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            const sites = getEnrichedSites();
+            renderSitesMap(sites);
+            renderSitesBarChart(sites);
+            renderSitesMoMComparison(sites);
+            renderSitesTable(sites);
+            if (shouldZoom && selectedSiteName && siteMarkersByName[selectedSiteName] && sitesMap) {
+                const m = siteMarkersByName[selectedSiteName];
+                sitesMap.setView(m.getLatLng(), 8, { animate: true });
+                m.openPopup();
+            }
+        }
+
+        function renderSitesBarChart(sites) {
+            const canvas = document.getElementById('sitesBarChart');
+            if (!canvas) return;
+            const sorted = [...sites].sort((a, b) => b.days - a.days).slice(0, 12);
+            const ctx = canvas.getContext('2d');
+            if (charts.sitesBar) {
+                try { charts.sitesBar.destroy(); } catch (e) {}
+            }
+            charts.sitesBar = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: sorted.map(s => s.name),
+                    datasets: [{
+                        label: 'Active Days',
+                        data: sorted.map(s => s.days),
+                        backgroundColor: sorted.map(s => {
+                            const c = REGION_COLORS[s.region] || '#38bdf8';
+                            return (!selectedSiteName || selectedSiteName === s.name) ? c : `${c}44`;
+                        }),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (evt, elems) => {
+                        if (elems && elems.length > 0) {
+                            const siteName = sorted[elems[0].index].name;
+                            setTimeout(() => selectSite(siteName, true), 0);
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 }, color: '#cbd5e1' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const MOM_PALETTE = ['#38bdf8', '#f59e0b', '#10b981', '#f43f5e', '#a78bfa', '#22d3ee', '#fb923c', '#34d399'];
+
+        function computeSitesMonthlyMatrix() {
+            const dates = Object.keys(dailySiteRecords).sort();
+            if (dates.length === 0) return { months: [], matrix: {}, maxDateStr: null };
+            const maxDateStr = dates[dates.length - 1];
+            const filteredDates = selectedYear === 'ALL' ? dates : dates.filter(d => d.startsWith(selectedYear));
+            const monthsSet = new Set();
+            const matrix = {};
+
+            filteredDates.forEach(d => {
+                const m = d.slice(0, 7);
+                monthsSet.add(m);
+                const sitesOnDay = dailySiteRecords[d] || [];
+                sitesOnDay.forEach(siteName => {
+                    if (!matrix[siteName]) matrix[siteName] = {};
+                    matrix[siteName][m] = (matrix[siteName][m] || 0) + 1;
+                });
+            });
+
+            const months = Array.from(monthsSet).sort();
+            return { months, matrix, maxDateStr };
+        }
+
+        function renderMomCustomChips(availableSites) {
+            const container = document.getElementById('momCustomChips');
+            const countEl = document.getElementById('momCustomCount');
+            if (!container) return;
+            if (countEl) countEl.textContent = `${momCustomSites.length} / 6`;
+
+            container.innerHTML = availableSites.map(s => {
+                const idx = momCustomSites.indexOf(s.name);
+                const isSelected = idx !== -1;
+                const disabled = !isSelected && momCustomSites.length >= 6;
+                const color = isSelected ? MOM_PALETTE[idx % MOM_PALETTE.length] : '#475569';
+                return `<button type="button" ${disabled ? 'disabled' : ''} onclick="toggleMomCustomSite('${s.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-md text-[11px] font-mono border transition-all ${isSelected ? 'bg-slate-800 text-slate-100' : disabled ? 'bg-slate-900/50 text-slate-600 border-slate-800 cursor-not-allowed' : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'}" style="${isSelected ? `border-color:${color};color:${color}` : ''}">${s.name}</button>`;
+            }).join('');
+        }
+
+        function toggleMomCustomSite(name) {
+            const idx = momCustomSites.indexOf(name);
+            if (idx !== -1) {
+                momCustomSites.splice(idx, 1);
+            } else if (momCustomSites.length < 6) {
+                momCustomSites.push(name);
+            }
+            renderSitesMoMComparison(getEnrichedSites());
+        }
+
+        function renderSitesMoMComparison(sites) {
+            const emptyEl = document.getElementById('momEmptyState');
+            const chartWrap = document.getElementById('momChartContainer');
+            const heatWrap = document.getElementById('momHeatmapContainer');
+            const pickerEl = document.getElementById('momCustomPicker');
+            const modeEl = document.getElementById('momViewMode');
+            if (!emptyEl || !chartWrap || !heatWrap) return;
+
+            const mode = modeEl ? modeEl.value : 'top6';
+            if (pickerEl) pickerEl.classList.toggle('hidden', mode !== 'custom');
+
+            const hasDaily = Object.keys(dailySiteRecords).length > 0;
+            if (!hasDaily) {
+                emptyEl.classList.remove('hidden');
+                chartWrap.classList.add('hidden');
+                heatWrap.classList.add('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            const { months, matrix, maxDateStr } = computeSitesMonthlyMatrix();
+            const sortedSites = [...sites].sort((a, b) => b.days - a.days);
+
+            let targetSites = [];
+            if (mode === 'custom') {
+                renderMomCustomChips(sortedSites);
+                targetSites = momCustomSites.map(n => sortedSites.find(s => s.name === n)).filter(Boolean);
+            } else if (mode === 'bottom6') {
+                targetSites = [...sortedSites].filter(s => s.days > 0).reverse().slice(0, 6);
+            } else if (mode === 'selected') {
+                targetSites = selectedSiteName ? sortedSites.filter(s => s.name === selectedSiteName) : sortedSites.slice(0, 1);
+            } else if (mode === 'all') {
+                targetSites = sortedSites;
+            } else {
+                targetSites = sortedSites.slice(0, 6);
+            }
+
+            if (momDisplayMode === 'heatmap') {
+                chartWrap.classList.add('hidden');
+                heatWrap.classList.remove('hidden');
+                renderSitesMoMHeatmap(targetSites, months, matrix, maxDateStr);
+            } else {
+                heatWrap.classList.add('hidden');
+                chartWrap.classList.remove('hidden');
+                renderSitesMoMChart(targetSites, months, matrix, maxDateStr);
+            }
+        }
+
+        function renderSitesMoMChart(targetSites, months, matrix, maxDateStr) {
+            const canvas = document.getElementById('sitesMomChart');
+            if (!canvas) return;
+            const latestMonth = months.length > 0 ? months[months.length - 1] : '';
+            const isLastPartial = showForecast && latestMonth && maxDateStr && isIncompleteMonth(latestMonth, null, maxDateStr);
+            let daysInLast = 30, elapsedLast = 30;
+            if (isLastPartial) {
+                const [y, m] = latestMonth.split('-').map(Number);
+                daysInLast = new Date(y, m, 0).getDate();
+                elapsedLast = Math.max(1, Number(maxDateStr.slice(8, 10)));
+            }
+
+            const datasets = targetSites.map((s, idx) => {
+                const color = MOM_PALETTE[idx % MOM_PALETTE.length];
+                const rawCounts = months.map(m => (matrix[s.name] && matrix[s.name][m]) || 0);
+                const data = rawCounts.map((val, mIdx) => {
+                    if (isLastPartial && mIdx === months.length - 1) {
+                        return Math.min(daysInLast, Math.round(val * (daysInLast / elapsedLast)));
+                    }
+                    return val;
+                });
+                return {
+                    label: s.name,
+                    data,
+                    rawCounts,
+                    borderColor: color,
+                    backgroundColor: color,
+                    borderWidth: 2,
+                    pointRadius: 2.5,
+                    tension: 0.25,
+                    segment: {
+                        borderDash: segCtx => (isLastPartial && segCtx.p1DataIndex === months.length - 1) ? [5, 5] : undefined
+                    }
+                };
+            });
+
+            const ctx = canvas.getContext('2d');
+            if (charts.sitesMom) {
+                try { charts.sitesMom.destroy(); } catch (e) {}
+            }
+            charts.sitesMom = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months.map(m => (isLastPartial && m === latestMonth) ? `${m}*` : m),
+                    datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, padding: 12, color: '#cbd5e1', font: { size: 11 } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                label: c => {
+                                    const ds = c.dataset;
+                                    const raw = ds.rawCounts[c.dataIndex];
+                                    if (isLastPartial && c.dataIndex === months.length - 1) {
+                                        return `${ds.label}: ~${c.parsed.y} projected (${raw} actual in ${elapsedLast}d)`;
+                                    }
+                                    return `${ds.label}: ${raw} days`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { maxRotation: 45, autoSkip: true, maxTicksLimit: 18 }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(30, 41, 59, 0.7)' },
+                            title: { display: true, text: 'Active Days', color: '#94a3b8', font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderSitesMoMHeatmap(targetSites, months, matrix, maxDateStr) {
+            const thead = document.getElementById('momHeatmapHead');
+            const tbody = document.getElementById('momHeatmapBody');
+            if (!thead || !tbody) return;
+
+            const latestMonth = months.length > 0 ? months[months.length - 1] : '';
+            const isLastPartial = showForecast && latestMonth && maxDateStr && isIncompleteMonth(latestMonth, null, maxDateStr);
+            let daysInLast = 30, elapsedLast = 30;
+            if (isLastPartial) {
+                const [y, m] = latestMonth.split('-').map(Number);
+                daysInLast = new Date(y, m, 0).getDate();
+                elapsedLast = Math.max(1, Number(maxDateStr.slice(8, 10)));
+            }
+
+            thead.innerHTML = `<tr><th class="py-2 px-3 text-left sticky left-0 bg-slate-900/95">Site</th>${months.map(m => `<th class="py-2 px-2 text-center">${isLastPartial && m === latestMonth ? `${m.slice(2)}*` : m.slice(2)}</th>`).join('')}</tr>`;
+
+            tbody.innerHTML = targetSites.map(s => {
+                const cells = months.map((m, idx) => {
+                    const actual = (matrix[s.name] && matrix[s.name][m]) || 0;
+                    const isProj = isLastPartial && idx === months.length - 1;
+                    const val = isProj ? Math.min(daysInLast, Math.round(actual * (daysInLast / elapsedLast))) : actual;
+                    const alpha = val === 0 ? 0 : Math.min(0.85, 0.15 + (val / 31) * 0.75);
+                    const bg = val === 0 ? 'transparent' : `rgba(34, 211, 238, ${alpha.toFixed(2)})`;
+                    const text = val === 0 ? 'text-slate-700' : val >= 18 ? 'text-slate-950 font-semibold' : 'text-slate-100';
+                    const title = isProj ? `${s.name} (${m}): ~${val} projected (${actual} actual in ${elapsedLast}d)` : `${s.name} (${m}): ${actual} days`;
+                    return `<td class="py-1.5 px-2 text-center ${text}" style="background:${bg}" title="${title}">${val === 0 ? '·' : isProj ? `~${val}` : val}</td>`;
+                }).join('');
+                return `<tr class="hover:bg-slate-800/30"><td class="py-1.5 px-3 text-slate-200 font-medium whitespace-nowrap sticky left-0 bg-cardbg">${s.name}</td>${cells}</tr>`;
+            }).join('');
+        }
+
+        function renderSitesTable(sites) {
+            const tbody = document.getElementById('sitesTableBody');
+            if (!tbody) return;
+            let rows = [...sites];
+
+            if (siteStatusFilter !== 'ALL') {
+                rows = rows.filter(s => s.status === siteStatusFilter);
+            }
+            if (siteSearchQuery.trim() !== '') {
+                const q = siteSearchQuery.toLowerCase();
+                rows = rows.filter(s => s.name.toLowerCase().includes(q) || s.region.toLowerCase().includes(q));
+            }
+
+            rows.sort((a, b) => {
+                const vA = a[siteSortCol];
+                const vB = b[siteSortCol];
+                if (typeof vA === 'string') return siteSortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+                return siteSortAsc ? vA - vB : vB - vA;
+            });
+
+            tbody.innerHTML = rows.map(s => {
+                const isSelected = selectedSiteName === s.name;
+                const statusClass = s.status === 'Active'
+                    ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                    : s.status === 'Dormant'
+                    ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                    : 'bg-slate-700/40 text-slate-400 border-slate-600/40';
+                const dotColor = REGION_COLORS[s.region] || '#38bdf8';
+                return `
+                    <tr onclick="selectSite('${s.name.replace(/'/g, "\\'")}', true)" class="cursor-pointer hover:bg-slate-800/50 transition-colors ${isSelected ? 'bg-cyan-500/10' : ''}">
+                        <td class="py-2.5 px-4 sm:px-6 font-medium text-slate-100 flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span>
+                            ${s.name}
+                        </td>
+                        <td class="py-2.5 px-3 text-slate-300">${s.region}</td>
+                        <td class="py-2.5 px-3 text-right text-amber-400 font-semibold">${fmt(s.days)}</td>
+                        <td class="py-2.5 px-3 text-right text-slate-300">${s.share.toFixed(1)}%</td>
+                        <td class="py-2.5 px-3 text-slate-400">${s.first}</td>
+                        <td class="py-2.5 px-3 text-slate-400">${s.last}</td>
+                        <td class="py-2.5 px-3 text-right">
+                            <span class="px-2 py-0.5 rounded text-[10px] border ${statusClass}">${s.status}</span>
+                        </td>
+                        <td class="py-2.5 px-4 sm:px-6 text-right whitespace-nowrap">
+                            <button type="button" onclick="event.stopPropagation(); deleteLaunchSite('${s.name.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-[11px] font-mono text-rose-400 transition-colors">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.querySelectorAll('th.sortable-site .site-sort-ind').forEach(el => el.textContent = '↕');
+            const activeTh = document.querySelector(`th.sortable-site[data-sort="${siteSortCol}"] .site-sort-ind`);
+            if (activeTh) activeTh.textContent = siteSortAsc ? '↑' : '↓';
+        }
+
+        function openAddSiteModal() {
+            const modal = document.getElementById('addSiteModal');
+            const errEl = document.getElementById('addSiteError');
+            const form = document.getElementById('addSiteForm');
+            if (!modal || !form) return;
+            if (errEl) errEl.classList.add('hidden');
+            form.reset();
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAddSiteModal() {
+            const modal = document.getElementById('addSiteModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handleAddSiteSubmit(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('addSiteError');
+            const name = document.getElementById('addSiteName').value.trim();
+            const region = document.getElementById('addSiteRegion').value;
+            const days = parseInt(document.getElementById('addSiteDays').value, 10) || 0;
+            const latVal = parseFloat(document.getElementById('addSiteLat').value);
+            const lonVal = parseFloat(document.getElementById('addSiteLon').value);
+            const first = document.getElementById('addSiteFirst').value || '—';
+            const last = document.getElementById('addSiteLast').value || '—';
+
+            if (!name) {
+                if (errEl) { errEl.textContent = 'Please enter a site name.'; errEl.classList.remove('hidden'); }
+                return;
+            }
+            if (launchSitesData.some(s => s.name.toLowerCase() === name.toLowerCase())) {
+                if (errEl) { errEl.textContent = 'A launch site with that name already exists.'; errEl.classList.remove('hidden'); }
+                return;
+            }
+
+            const lat = isFinite(latVal) ? latVal : 48.0;
+            const lon = isFinite(lonVal) ? lonVal : 37.0;
+            DEFAULT_SITE_COORDS[name] = { lat, lon, region };
+            launchSitesData.push({ name, days, first, last, lat, lon, region });
+            launchSitesData.sort((a, b) => b.days - a.days);
+
+            closeAddSiteModal();
+            refreshSitesUI();
+            saveState();
+            showBanner(`Added launch site "${name}" (${region}).`, 'success');
+        }
+
+        function deleteLaunchSite(name) {
+            const idx = launchSitesData.findIndex(s => s.name === name);
+            if (idx === -1) return;
+            launchSitesData.splice(idx, 1);
+            if (selectedSiteName === name) {
+                selectedSiteName = null;
+                const badge = document.getElementById('selectedSiteBadge');
+                if (badge) badge.classList.add('hidden');
+            }
+            const customIdx = momCustomSites.indexOf(name);
+            if (customIdx !== -1) momCustomSites.splice(customIdx, 1);
+            Object.keys(dailySiteRecords).forEach(d => {
+                const filtered = dailySiteRecords[d].filter(s => s !== name);
+                if (filtered.length > 0) dailySiteRecords[d] = filtered;
+                else delete dailySiteRecords[d];
+            });
+            refreshSitesUI();
+            if (activeTab === 'daily') renderDailyTable();
+            saveState();
+            showBanner(`Deleted launch site "${name}".`, 'info');
+        }
+
+        function refreshSitesUI() {
+            const sites = getEnrichedSites();
+            updateSiteKPIs(sites);
+            renderSitesMap(sites);
+            renderSitesBarChart(sites);
+            renderSitesMoMComparison(sites);
+            renderSitesTable(sites);
+            const badge = document.getElementById('navSiteCountBadge');
+            if (badge) badge.textContent = String(launchSitesData.length);
+        }
+
+        function downloadSitesCSV() {
+            const sites = getEnrichedSites();
+            const headers = ['Site Name', 'Region', 'Active Days', '% of Days', 'First Active', 'Last Active', 'Status', 'Lat', 'Lon'];
+            const lines = [
+                headers.join(','),
+                ...sites.map(s => `"${s.name}","${s.region}",${s.days},${s.share.toFixed(1)},"${s.first}","${s.last}","${s.status}",${s.lat ?? ''},${s.lon ?? ''}`)
+            ];
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `shahed_launch_sites_${selectedRegion.toLowerCase().replace(/[^a-z0-9]/g, '_')}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function processLaunchSitesRows(json, fileName) {
+            const sampleKeys = Object.keys(json[0]);
+            const dateKey = sampleKeys.find(k => /date|day/i.test(k)) || sampleKeys[0];
+            const siteKeys = sampleKeys.filter(k => k !== dateKey);
+
+            const stats = {};
+            siteKeys.forEach(k => { stats[k] = { days: 0, first: null, last: null }; });
+            const newDaily = {};
+            let attackDays = 0;
+            let minD = null, maxD = null;
+
+            json.forEach(row => {
+                const d = parseFlexibleDate(row[dateKey]);
+                if (!d || d.getFullYear() < 2022 || d.getFullYear() > 2027) return;
+                const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const activeOnDay = [];
+                siteKeys.forEach(k => {
+                    const v = row[k];
+                    const isTrue = v === true || v === 1 || String(v).toLowerCase() === 'true' || String(v).trim() === '1' || String(v).toLowerCase() === 'yes';
+                    if (isTrue) {
+                        activeOnDay.push(k);
+                        stats[k].days += 1;
+                        if (!stats[k].first || dStr < stats[k].first) stats[k].first = dStr;
+                        if (!stats[k].last || dStr > stats[k].last) stats[k].last = dStr;
+                    }
+                });
+                if (activeOnDay.length > 0) {
+                    newDaily[dStr] = activeOnDay;
+                    attackDays += 1;
+                    if (!minD || dStr < minD) minD = dStr;
+                    if (!maxD || dStr > maxD) maxD = dStr;
+                }
+            });
+
+            dailySiteRecords = newDaily;
+            siteTotalAttackDays = attackDays || SITE_TOTAL_ATTACK_DAYS_DEFAULT;
+            launchSitesData = siteKeys.map(k => {
+                const coords = DEFAULT_SITE_COORDS[k] || { lat: 48.0, lon: 37.0, region: 'Russia' };
+                return {
+                    name: k,
+                    days: stats[k].days,
+                    first: stats[k].first || '—',
+                    last: stats[k].last || '—',
+                    lat: coords.lat,
+                    lon: coords.lon,
+                    region: coords.region
+                };
+            }).sort((a, b) => b.days - a.days);
+
+            const panel = document.getElementById('dailyDrilldownPanel');
+            if (panel) panel.classList.remove('hidden');
+            const rangeEl = document.getElementById('sitesDateRangeText');
+            if (rangeEl && minD && maxD) rangeEl.textContent = `${minD} to ${maxD}`;
+            const daysEl = document.getElementById('sitesTotalDaysText');
+            if (daysEl) daysEl.textContent = fmt(siteTotalAttackDays);
+            const countEl = document.getElementById('dailyDrilldownCount');
+            if (countEl) countEl.textContent = `${Object.keys(dailySiteRecords).length} days loaded`;
+
+            refreshSitesUI();
+            saveState();
+            showBanner(`Loaded launch sites file ${fileName} (${launchSitesData.length} sites, ${fmt(siteTotalAttackDays)} active days).`, 'success');
+        }
+
+        function handleSitesFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array', cellDates: true });
+                    const sheet = wb.Sheets[wb.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(sheet, { defval: null });
+                    if (!json || json.length === 0) {
+                        showBanner('Launch sites file appears empty.', 'error');
+                        return;
+                    }
+                    processLaunchSitesRows(json, file.name);
+                } catch (err) {
+                    console.error(err);
+                    showBanner('Error parsing launch sites file. Please upload a valid .xlsx or .csv file.', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        // --- 9C. ADD DAILY ENTRY MODAL LOGIC ---
+        function openAddDayModal() {
+            editingDayDate = null;
+            const modal = document.getElementById('addDayModal');
+            const errEl = document.getElementById('addDayError');
+            const dateInput = document.getElementById('addDayDate');
+            const titleEl = document.getElementById('addDayModalTitle');
+            const submitBtn = document.getElementById('saveDaySubmitBtn');
+            const grid = document.getElementById('addDaySitesGrid');
+            if (!modal || !grid) return;
+
+            if (errEl) errEl.classList.add('hidden');
+            if (titleEl) titleEl.textContent = 'Add Daily Attack Entry';
+            if (submitBtn) submitBtn.textContent = 'Save Daily Entry';
+            document.getElementById('addDayForm').reset();
+            if (dateInput) {
+                dateInput.readOnly = false;
+                dateInput.classList.remove('opacity-60', 'cursor-not-allowed');
+                const today = new Date();
+                dateInput.value = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+            }
+
+            // Populate launch site checkboxes
+            const sortedSites = [...launchSitesData].sort((a, b) => b.days - a.days);
+            grid.innerHTML = sortedSites.map(s => {
+                const dotColor = REGION_COLORS[s.region] || '#38bdf8';
+                return `
+                    <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/40 hover:bg-slate-800/80 border border-transparent hover:border-slate-700 cursor-pointer text-xs transition-colors">
+                        <input type="checkbox" name="addDaySite" value="${s.name.replace(/"/g, '&quot;')}" class="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500/40" onchange="updateAddDaySiteCount()">
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span>
+                        <span class="text-slate-200 truncate">${s.name}</span>
+                    </label>
+                `;
+            }).join('');
+            updateAddDaySiteCount();
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function openEditDayModal(dateStr) {
+            editingDayDate = dateStr;
+            const modal = document.getElementById('addDayModal');
+            const errEl = document.getElementById('addDayError');
+            const dateInput = document.getElementById('addDayDate');
+            const launchedInput = document.getElementById('addDayLaunched');
+            const jetsInput = document.getElementById('addDayJets');
+            const interceptedInput = document.getElementById('addDayIntercepted');
+            const titleEl = document.getElementById('addDayModalTitle');
+            const submitBtn = document.getElementById('saveDaySubmitBtn');
+            const grid = document.getElementById('addDaySitesGrid');
+            if (!modal || !grid) return;
+
+            if (errEl) errEl.classList.add('hidden');
+            if (titleEl) titleEl.textContent = `Edit Entry: ${dateStr}`;
+            if (submitBtn) submitBtn.textContent = 'Update Daily Entry';
+
+            const existingMetrics = dailyMetricsRecords[dateStr] || { launched: 0, intercepted: 0, jet_powered: 0 };
+            const existingSites = new Set(dailySiteRecords[dateStr] || []);
+
+            if (dateInput) {
+                dateInput.value = dateStr;
+                dateInput.readOnly = true;
+                dateInput.classList.add('opacity-60', 'cursor-not-allowed');
+            }
+            if (launchedInput) launchedInput.value = existingMetrics.launched ?? 0;
+            if (jetsInput) jetsInput.value = existingMetrics.jet_powered ?? 0;
+            if (interceptedInput) interceptedInput.value = existingMetrics.intercepted ?? 0;
+
+            const sortedSites = [...launchSitesData].sort((a, b) => b.days - a.days);
+            grid.innerHTML = sortedSites.map(s => {
+                const dotColor = REGION_COLORS[s.region] || '#38bdf8';
+                const checked = existingSites.has(s.name) ? 'checked' : '';
+                return `
+                    <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/40 hover:bg-slate-800/80 border border-transparent hover:border-slate-700 cursor-pointer text-xs transition-colors">
+                        <input type="checkbox" name="addDaySite" value="${s.name.replace(/"/g, '&quot;')}" ${checked} class="rounded border-slate-600 bg-slate-900 text-cyan-500 focus:ring-cyan-500/40" onchange="updateAddDaySiteCount()">
+                        <span class="w-2 h-2 rounded-full shrink-0" style="background:${dotColor}"></span>
+                        <span class="text-slate-200 truncate">${s.name}</span>
+                    </label>
+                `;
+            }).join('');
+            updateAddDaySiteCount();
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeAddDayModal() {
+            editingDayDate = null;
+            const modal = document.getElementById('addDayModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function updateAddDaySiteCount() {
+            const countEl = document.getElementById('addDaySiteCount');
+            if (!countEl) return;
+            const checked = document.querySelectorAll('#addDaySitesGrid input[name="addDaySite"]:checked').length;
+            countEl.textContent = `${checked} selected`;
+        }
+
+        function handleAddDaySubmit(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('addDayError');
+            const dateStr = document.getElementById('addDayDate').value;
+            const launched = parseInt(document.getElementById('addDayLaunched').value, 10) || 0;
+            const jets = parseInt(document.getElementById('addDayJets').value, 10) || 0;
+            const intercepted = parseInt(document.getElementById('addDayIntercepted').value, 10) || 0;
+            const selectedSites = Array.from(document.querySelectorAll('#addDaySitesGrid input[name="addDaySite"]:checked')).map(el => el.value);
+
+            const showErr = msg => {
+                if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.classList.remove('hidden');
+                }
+            };
+
+            if (!dateStr) return showErr('Please select a date.');
+            if (jets > launched) return showErr('Jet-powered drones cannot exceed total launched.');
+            if (intercepted > launched) return showErr('Intercepted drones cannot exceed total launched.');
+
+            const isEditing = editingDayDate !== null;
+            const oldMetrics = isEditing ? (dailyMetricsRecords[dateStr] || null) : null;
+            const oldSites = isEditing ? (dailySiteRecords[dateStr] || []) : [];
+
+            const y = dateStr.slice(0, 4);
+            const m = dateStr.slice(0, 7);
+            const [yrNum, moNum, dyNum] = dateStr.split('-').map(Number);
+            const dObj = new Date(yrNum, moNum - 1, dyNum);
+            const wdNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const wdName = wdNames[dObj.getDay()];
+
+            const dL = launched - (oldMetrics ? (oldMetrics.launched || 0) : 0);
+            const dI = intercepted - (oldMetrics ? (oldMetrics.intercepted || 0) : 0);
+            const dJ = jets - (oldMetrics ? (oldMetrics.jet_powered || 0) : 0);
+            const dayDelta = (isEditing && oldMetrics) ? 0 : 1;
+
+            // 1. Update monthlyData
+            let monthRow = monthlyData.find(r => r.Month === m);
+            if (!monthRow) {
+                monthRow = { Month: m, launched: 0, intercepted: 0, jet_powered: 0, days: 0, intercept_rate: 0 };
+                monthlyData.push(monthRow);
+                monthlyData.sort((a, b) => a.Month.localeCompare(b.Month));
+            }
+            monthRow.launched = Math.max(0, monthRow.launched + dL);
+            monthRow.intercepted = Math.max(0, monthRow.intercepted + dI);
+            monthRow.jet_powered = Math.max(0, (monthRow.jet_powered || 0) + dJ);
+            monthRow.days = Math.max(0, monthRow.days + dayDelta);
+            monthRow.intercept_rate = monthRow.launched > 0
+                ? Number(((monthRow.intercepted / monthRow.launched) * 100).toFixed(1))
+                : 0.0;
+
+            // 2. Update yearlyData
+            let yearRow = yearlyData.find(r => r.year === y);
+            if (!yearRow) {
+                yearRow = { year: y, days: 0, launched: 0, intercepted: 0, avg_day: 0, max_day: 0, max_date: dateStr, max_int: null, rate: 0 };
+                yearlyData.push(yearRow);
+                yearlyData.sort((a, b) => a.year.localeCompare(b.year));
+            }
+            yearRow.days = Math.max(0, yearRow.days + dayDelta);
+            yearRow.launched = Math.max(0, yearRow.launched + dL);
+            yearRow.intercepted = Math.max(0, yearRow.intercepted + dI);
+            yearRow.avg_day = yearRow.days > 0 ? Number((yearRow.launched / yearRow.days).toFixed(1)) : 0;
+            yearRow.rate = yearRow.launched > 0 ? Number(((yearRow.intercepted / yearRow.launched) * 100).toFixed(1)) : 0;
+            if (launched > yearRow.max_day) {
+                yearRow.max_day = launched;
+                yearRow.max_date = dateStr;
+                yearRow.max_int = intercepted > 0 ? intercepted : null;
+            } else if (isEditing && yearRow.max_date === dateStr) {
+                yearRow.max_day = launched;
+                yearRow.max_int = intercepted > 0 ? intercepted : null;
+            }
+
+            // 3. Update weekdayData
+            const wdRow = weekdayData.find(r => r.day === wdName);
+            if (wdRow) {
+                wdRow.launched = Math.max(0, wdRow.launched + dL);
+                if (!isEditing) {
+                    wdRow.avg = Number((wdRow.avg + (launched - wdRow.avg) / Math.max(1, Math.round(yearRow.days / 7) || 1)).toFixed(1));
+                }
+            }
+
+            // 4. Update Launch Sites & dailySiteRecords
+            dailyMetricsRecords[dateStr] = { launched, intercepted, jet_powered: jets };
+            const oldSet = new Set(oldSites);
+            const newSet = new Set(selectedSites);
+
+            if (isEditing) {
+                if (oldSites.length > 0 && selectedSites.length === 0) siteTotalAttackDays = Math.max(0, siteTotalAttackDays - 1);
+                if (oldSites.length === 0 && selectedSites.length > 0) siteTotalAttackDays += 1;
+
+                oldSites.forEach(siteName => {
+                    if (!newSet.has(siteName)) {
+                        const site = launchSitesData.find(s => s.name === siteName);
+                        if (site) site.days = Math.max(0, site.days - 1);
+                    }
+                });
+                selectedSites.forEach(siteName => {
+                    if (!oldSet.has(siteName)) {
+                        const site = launchSitesData.find(s => s.name === siteName);
+                        if (site) {
+                            site.days += 1;
+                            if (dateStr < site.first) site.first = dateStr;
+                            if (dateStr > site.last) site.last = dateStr;
+                        }
+                    }
+                });
+                if (selectedSites.length > 0) {
+                    dailySiteRecords[dateStr] = selectedSites;
+                } else {
+                    delete dailySiteRecords[dateStr];
+                }
+            } else if (selectedSites.length > 0) {
+                dailySiteRecords[dateStr] = selectedSites;
+                siteTotalAttackDays += 1;
+                selectedSites.forEach(siteName => {
+                    const site = launchSitesData.find(s => s.name === siteName);
+                    if (site) {
+                        site.days += 1;
+                        if (dateStr < site.first) site.first = dateStr;
+                        if (dateStr > site.last) site.last = dateStr;
+                    }
+                });
+            }
+            const sitesTotalDaysEl = document.getElementById('sitesTotalDaysText');
+            if (sitesTotalDaysEl) sitesTotalDaysEl.textContent = fmt(siteTotalAttackDays);
+
+            // 5. Update top date-range badge if this entry is newer
+            const badge = document.getElementById('dateRangeBadge');
+            if (badge) {
+                const text = badge.textContent || '';
+                const match = text.match(/(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})/);
+                if (match && dateStr > match[2]) {
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>${match[1]} to ${dateStr}`;
+                }
+            }
+
+            // Reset form & refresh views
+            document.getElementById('addDayForm').reset();
+            closeAddDayModal();
+            if (activeTab === 'sites') {
+                refreshSitesUI();
+            } else if (activeTab === 'daily') {
+                renderDailyTable();
+            } else {
+                refreshAll();
+            }
+            saveState();
+            showBanner(`${isEditing ? 'Updated' : 'Added'} ${dateStr}: ${fmt(launched)} launched (${fmt(jets)} jet-powered), ${fmt(intercepted)} intercepted, ${selectedSites.length} active launch site(s).`, 'success');
+        }
+
+        // --- 9D. DAILY DATA TAB LOGIC ---
+        function getCombinedDailyRows() {
+            const allDates = Array.from(new Set([
+                ...Object.keys(dailyMetricsRecords),
+                ...Object.keys(dailySiteRecords)
+            ]));
+            let rows = allDates.map(date => {
+                const m = dailyMetricsRecords[date] || {};
+                const sites = dailySiteRecords[date] || [];
+                const launched = m.launched ?? null;
+                const intercepted = m.intercepted ?? null;
+                const jet_powered = m.jet_powered ?? 0;
+                const rate = (launched && launched > 0 && intercepted !== null)
+                    ? Number(((intercepted / launched) * 100).toFixed(1))
+                    : null;
+                return { date, launched, intercepted, jet_powered, rate, sites };
+            });
+
+            if (selectedYear !== 'ALL') {
+                rows = rows.filter(r => r.date.startsWith(selectedYear));
+            }
+            if (dailyMonthFilter) {
+                rows = rows.filter(r => r.date.startsWith(dailyMonthFilter));
+            }
+            if (dailySearchQuery.trim() !== '') {
+                const q = dailySearchQuery.toLowerCase();
+                rows = rows.filter(r =>
+                    r.date.toLowerCase().includes(q) ||
+                    r.sites.some(s => s.toLowerCase().includes(q))
+                );
+            }
+
+            rows.sort((a, b) => {
+                let vA = a[dailySortCol];
+                let vB = b[dailySortCol];
+                if (vA === null || vA === undefined) vA = -1;
+                if (vB === null || vB === undefined) vB = -1;
+                if (typeof vA === 'string' && typeof vB === 'string') {
+                    return dailySortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+                }
+                return dailySortAsc ? vA - vB : vB - vA;
+            });
+
+            return rows;
+        }
+
+        function renderDailyTable() {
+            const tbody = document.getElementById('dailyTableBody');
+            const emptyEl = document.getElementById('dailyEmptyState');
+            const cardEl = document.getElementById('dailyTableCard');
+            const countBadge = document.getElementById('dailyRecordCountBadge');
+            if (!tbody || !emptyEl || !cardEl) return;
+
+            const totalAvailable = new Set([
+                ...Object.keys(dailyMetricsRecords),
+                ...Object.keys(dailySiteRecords)
+            ]).size;
+
+            if (totalAvailable === 0) {
+                emptyEl.classList.remove('hidden');
+                cardEl.classList.add('hidden');
+                if (countBadge) countBadge.textContent = '0 days';
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            cardEl.classList.remove('hidden');
+
+            const rows = getCombinedDailyRows();
+            if (countBadge) countBadge.textContent = `${fmt(rows.length)} day${rows.length === 1 ? '' : 's'}`;
+
+            tbody.innerHTML = rows.map(r => {
+                const rateColor = r.rate === null ? 'text-slate-500'
+                    : r.rate >= 85 ? 'text-emerald-400'
+                    : r.rate >= 70 ? 'text-amber-400'
+                    : 'text-rose-400';
+
+                const siteBadges = r.sites.length > 0
+                    ? r.sites.map(name => {
+                        const region = (DEFAULT_SITE_COORDS[name] && DEFAULT_SITE_COORDS[name].region) || 'Russia';
+                        const dot = REGION_COLORS[region] || '#38bdf8';
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-slate-800/80 text-slate-200 border border-slate-700/80"><span class="w-1.5 h-1.5 rounded-full" style="background:${dot}"></span>${name}</span>`;
+                    }).join(' ')
+                    : `<span class="text-slate-600 text-[11px]">—</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition-colors">
+                        <td class="py-2.5 px-4 sm:px-6 font-medium text-slate-100 whitespace-nowrap">${r.date}</td>
+                        <td class="py-2.5 px-3 text-right text-red-400 font-medium">${r.launched !== null ? fmt(r.launched) : '—'}</td>
+                        <td class="py-2.5 px-3 text-right text-emerald-400">${r.intercepted !== null ? fmt(r.intercepted) : '—'}</td>
+                        <td class="py-2.5 px-3 text-right ${r.jet_powered > 0 ? 'text-blue-400 font-medium' : 'text-slate-600'}">${r.jet_powered > 0 ? fmt(r.jet_powered) : '—'}</td>
+                        <td class="py-2.5 px-3 text-right font-semibold ${rateColor}">${r.rate !== null ? r.rate.toFixed(1) + '%' : '—'}</td>
+                        <td class="py-2.5 px-4 sm:px-6"><div class="flex flex-wrap gap-1">${siteBadges}</div></td>
+                        <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                            <button type="button" onclick="openEditDayModal('${r.date}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-mono text-amber-300 transition-colors">
+                                Edit
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            document.querySelectorAll('th.sortable-daily .daily-sort-ind').forEach(el => el.textContent = '↕');
+            const activeTh = document.querySelector(`th.sortable-daily[data-sort="${dailySortCol}"] .daily-sort-ind`);
+            if (activeTh) activeTh.textContent = dailySortAsc ? '↑' : '↓';
+        }
+
+        function downloadDailyCSV() {
+            const rows = getCombinedDailyRows();
+            const headers = ['Date', 'Launched', 'Intercepted', 'Jet-Powered', 'Rate (%)', 'Active Launch Sites'];
+            const lines = [
+                headers.join(','),
+                ...rows.map(r => `${r.date},${r.launched ?? ''},${r.intercepted ?? ''},${r.jet_powered || 0},${r.rate ?? ''},"${r.sites.join('; ')}"`)
+            ];
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `shahed_daily_${selectedYear.toLowerCase()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // --- 9E. PASTE DATA MODAL LOGIC ---
+        function openPasteDataModal() {
+            const modal = document.getElementById('pasteDataModal');
+            const errEl = document.getElementById('pasteDataError');
+            const input = document.getElementById('pasteDataInput');
+            if (!modal) return;
+            if (errEl) errEl.classList.add('hidden');
+            if (input) input.focus();
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closePasteDataModal() {
+            const modal = document.getElementById('pasteDataModal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handlePasteDataSubmit(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('pasteDataError');
+            const rawText = (document.getElementById('pasteDataInput').value || '').trim();
+            const mode = document.getElementById('pasteDataType').value;
+
+            const showErr = msg => {
+                if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.classList.remove('hidden');
+                }
+            };
+
+            if (!rawText) return showErr('Please paste some rows from Excel, Google Sheets, or CSV.');
+
+            const lines = rawText.split(/\r?\n/).filter(l => l.trim() !== '');
+            if (lines.length === 0) return showErr('No non-empty rows found.');
+
+            // Detect delimiter: tab (Excel/Sheets) or comma (CSV)
+            const delim = lines[0].includes('\t') ? '\t' : ',';
+            const rows2D = lines.map(line => line.split(delim).map(cell => cell.replace(/^"|"$/g, '').trim()));
+
+            // Check whether the first row looks like a header row
+            const firstRowHasDate = parseFlexibleDate(rows2D[0][0]) !== null;
+            const looksLikeSites = mode === 'sites' || (mode === 'auto' && rows2D[0].some(c => /primorsko|akhtarsk|kursk|orel|millerovo|chauda|gvardiyske/i.test(c)));
+
+            if (looksLikeSites) {
+                if (rows2D.length < 2) return showErr('Launch sites data needs a header row plus at least one data row.');
+                const headers = rows2D[0].map((h, i) => h || `Column_${i}`);
+                const json = rows2D.slice(1).map(arr => {
+                    const obj = {};
+                    headers.forEach((h, idx) => { obj[h] = arr[idx] !== undefined ? arr[idx] : null; });
+                    return obj;
+                });
+                processLaunchSitesRows(json, 'Pasted Data');
+                closePasteDataModal();
+                document.getElementById('pasteDataInput').value = '';
+                switchTab('sites');
+                return;
+            }
+
+            // Launch Data (Date, Launched, Jet-Powered, Intercepted)
+            const startIdx = firstRowHasDate ? 0 : 1;
+            const dataRows = rows2D.slice(startIdx);
+            const validRowsList = [];
+
+            dataRows.forEach(arr => {
+                if (arr.length < 2) return;
+                const d = parseFlexibleDate(arr[0]);
+                if (!d || d.getFullYear() < 2022 || d.getFullYear() > 2027) return;
+
+                let launched = 0, jetPowered = 0, intercepted = 0;
+                if (arr.length >= 4) {
+                    launched = parseFlexibleNumber(arr[1]);
+                    jetPowered = parseFlexibleNumber(arr[2]);
+                    intercepted = parseFlexibleNumber(arr[3]);
+                } else if (arr.length === 3) {
+                    launched = parseFlexibleNumber(arr[1]);
+                    intercepted = parseFlexibleNumber(arr[2]);
+                } else {
+                    launched = parseFlexibleNumber(arr[1]);
+                }
+
+                if (launched === 0 && intercepted === 0 && jetPowered === 0) return;
+                validRowsList.push({ d, launched, intercepted, jetPowered });
+            });
+
+            if (validRowsList.length === 0) {
+                return showErr('Could not parse any valid rows. Make sure column 1 is a date (e.g. 1-Oct-26 or 2026-10-01).');
+            }
+
+            const monthMap = {};
+            const yearMap = {};
+            const wdNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            const wdMap = {};
+            wdNames.forEach((n, i) => { wdMap[i] = { name: n, launched: 0, days: 0 }; });
+            const newDailyMetrics = {};
+            let minDate = null;
+            let maxDate = null;
+
+            validRowsList.sort((a, b) => a.d - b.d).forEach(({ d, launched, intercepted, jetPowered }) => {
+                if (!minDate || d < minDate) minDate = d;
+                if (!maxDate || d > maxDate) maxDate = d;
+
+                const y = String(d.getFullYear());
+                const mo = String(d.getMonth() + 1).padStart(2, '0');
+                const dy = String(d.getDate()).padStart(2, '0');
+                const m = `${y}-${mo}`;
+                const dStr = `${y}-${mo}-${dy}`;
+                const wd = d.getDay();
+
+                newDailyMetrics[dStr] = { launched, intercepted, jet_powered: jetPowered };
+
+                if (!monthMap[m]) monthMap[m] = { Month: m, launched: 0, intercepted: 0, jet_powered: 0, days: 0 };
+                monthMap[m].launched += launched;
+                monthMap[m].intercepted += intercepted;
+                monthMap[m].jet_powered += jetPowered;
+                monthMap[m].days += 1;
+
+                if (!yearMap[y]) yearMap[y] = { year: y, launched: 0, intercepted: 0, days: 0, max_day: 0, max_date: '', max_int: null };
+                yearMap[y].launched += launched;
+                yearMap[y].intercepted += intercepted;
+                yearMap[y].days += 1;
+                if (launched > yearMap[y].max_day) {
+                    yearMap[y].max_day = launched;
+                    yearMap[y].max_date = dStr;
+                    yearMap[y].max_int = intercepted > 0 ? intercepted : null;
+                }
+
+                wdMap[wd].launched += launched;
+                wdMap[wd].days += 1;
+            });
+
+            monthlyData = Object.values(monthMap).sort((a, b) => a.Month.localeCompare(b.Month)).map(m => ({
+                ...m,
+                intercept_rate: m.launched > 0 ? Number(((m.intercepted / m.launched) * 100).toFixed(1)) : 0.0
+            }));
+            dailyMetricsRecords = newDailyMetrics;
+            yearlyData = Object.values(yearMap).sort((a, b) => a.year.localeCompare(b.year)).map(y => ({
+                ...y,
+                avg_day: y.days > 0 ? Number((y.launched / y.days).toFixed(1)) : 0,
+                rate: y.launched > 0 ? Number(((y.intercepted / y.launched) * 100).toFixed(1)) : 0
+            }));
+            const order = [1, 2, 3, 4, 5, 6, 0];
+            weekdayData = order.map(i => ({
+                day: wdMap[i].name,
+                launched: wdMap[i].launched,
+                avg: wdMap[i].days > 0 ? Number((wdMap[i].launched / wdMap[i].days).toFixed(1)) : 0
+            }));
+
+            if (minDate && maxDate) {
+                const fmtDate = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                document.getElementById('dateRangeBadge').innerHTML =
+                    `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>${fmtDate(minDate)} to ${fmtDate(maxDate)}`;
+            }
+
+            selectedYear = "ALL";
+            updateYearButtonUI();
+            refreshAll();
+            renderDailyTable();
+            closePasteDataModal();
+            document.getElementById('pasteDataInput').value = '';
+            switchTab('overview');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            saveState();
+            showBanner(`Imported ${validRowsList.length} pasted rows across ${monthlyData.length} month(s).`, 'success');
+        }
+
+        // --- 10. EVENT LISTENERS & INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            const restored = await loadState();
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // Year filter buttons
+            document.querySelectorAll('.year-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedYear = btn.dataset.year;
+                    updateYearButtonUI();
+                    if (activeTab === 'sites') {
+                        refreshSitesUI();
+                    } else if (activeTab === 'daily') {
+                        renderDailyTable();
+                    } else {
+                        refreshAll();
+                    }
+                });
+            });
+
+            // Forecast / Actual toggle button
+            const toggleForecastBtnEl = document.getElementById('toggleForecastBtn');
+            if (toggleForecastBtnEl) {
+                toggleForecastBtnEl.addEventListener('click', () => {
+                    showForecast = !showForecast;
+                    const labelEl = document.getElementById('toggleForecastLabel');
+                    const legendEl = document.getElementById('forecastLegendItem');
+                    if (labelEl) labelEl.textContent = showForecast ? 'Forecast: ON' : 'Real Data Only';
+                    if (legendEl) legendEl.classList.toggle('hidden', !showForecast);
+                    toggleForecastBtnEl.className = showForecast
+                        ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-mono font-medium text-amber-300 transition-colors'
+                        : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono font-medium text-slate-300 transition-colors';
+                    if (activeTab === 'sites') {
+                        refreshSitesUI();
+                    } else {
+                        refreshAll();
+                    }
+                });
+            }
+
+            // Region Filter Chips
+            document.querySelectorAll('.region-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedRegion = btn.dataset.region;
+                    document.querySelectorAll('.region-btn').forEach(b => {
+                        if (b.dataset.region === selectedRegion) {
+                            b.className = 'region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+                        } else {
+                            b.className = 'region-btn px-2.5 py-1 rounded-md text-[11px] font-medium transition-all bg-slate-900 text-slate-400 border border-slate-700 hover:text-slate-200';
+                        }
+                    });
+                    refreshSitesUI();
+                });
+            });
+
+            // Selected site badge clear
+            const selectedSiteBadgeEl = document.getElementById('selectedSiteBadge');
+            if (selectedSiteBadgeEl) {
+                selectedSiteBadgeEl.addEventListener('click', () => selectSite(null, false));
+            }
+
+            // Site search & status filter
+            const siteSearchEl = document.getElementById('siteSearch');
+            if (siteSearchEl) {
+                siteSearchEl.addEventListener('input', e => {
+                    siteSearchQuery = e.target.value;
+                    renderSitesTable(getEnrichedSites());
+                });
+            }
+            const siteStatusFilterEl = document.getElementById('siteStatusFilter');
+            if (siteStatusFilterEl) {
+                siteStatusFilterEl.addEventListener('change', e => {
+                    siteStatusFilter = e.target.value;
+                    renderSitesTable(getEnrichedSites());
+                });
+            }
+
+            // Site table sorting
+            document.querySelectorAll('th.sortable-site').forEach(th => {
+                th.addEventListener('click', () => {
+                    const col = th.dataset.sort;
+                    if (siteSortCol === col) {
+                        siteSortAsc = !siteSortAsc;
+                    } else {
+                        siteSortCol = col;
+                        siteSortAsc = col === 'name' || col === 'region';
+                    }
+                    renderSitesTable(getEnrichedSites());
+                });
+            });
+
+            // Daily Drilldown Date Picker
+            const dailyDatePickerEl = document.getElementById('dailyDatePicker');
+            if (dailyDatePickerEl) {
+                dailyDatePickerEl.addEventListener('change', e => {
+                    selectedDailyDate = e.target.value || null;
+                    const list = document.getElementById('dailyActiveSitesList');
+                    if (list) {
+                        if (selectedDailyDate && dailySiteRecords[selectedDailyDate]) {
+                            list.innerHTML = dailySiteRecords[selectedDailyDate].map(name =>
+                                `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${name}</span>`
+                            ).join('');
+                        } else {
+                            list.innerHTML = selectedDailyDate
+                                ? `<span class="text-xs text-slate-500 font-mono">No launch sites recorded active on ${selectedDailyDate}.</span>`
+                                : '';
+                        }
+                    }
+                    refreshSitesUI();
+                });
+            }
+
+            const clearDailyFilterBtnEl = document.getElementById('clearDailyFilterBtn');
+            if (clearDailyFilterBtnEl) {
+                clearDailyFilterBtnEl.addEventListener('click', () => {
+                    selectedDailyDate = null;
+                    const list = document.getElementById('dailyActiveSitesList');
+                    if (list) list.innerHTML = '';
+                    refreshSitesUI();
+                });
+            }
+
+            // CSV Downloads & File Uploads
+            const openAddSiteBtnEl = document.getElementById('openAddSiteBtn');
+            if (openAddSiteBtnEl) openAddSiteBtnEl.addEventListener('click', openAddSiteModal);
+            const closeAddSiteBtnEl = document.getElementById('closeAddSiteBtn');
+            if (closeAddSiteBtnEl) closeAddSiteBtnEl.addEventListener('click', closeAddSiteModal);
+            const cancelAddSiteBtnEl = document.getElementById('cancelAddSiteBtn');
+            if (cancelAddSiteBtnEl) cancelAddSiteBtnEl.addEventListener('click', closeAddSiteModal);
+            const addSiteFormEl = document.getElementById('addSiteForm');
+            if (addSiteFormEl) addSiteFormEl.addEventListener('submit', handleAddSiteSubmit);
+            const addSiteModalEl = document.getElementById('addSiteModal');
+            if (addSiteModalEl) {
+                addSiteModalEl.addEventListener('click', e => {
+                    if (e.target === addSiteModalEl) closeAddSiteModal();
+                });
+            }
+            const downloadSitesCsvBtnEl = document.getElementById('downloadSitesCsvBtn');
+            if (downloadSitesCsvBtnEl) {
+                downloadSitesCsvBtnEl.addEventListener('click', downloadSitesCSV);
+            }
+            const momViewModeEl = document.getElementById('momViewMode');
+            if (momViewModeEl) {
+                momViewModeEl.addEventListener('change', () => renderSitesMoMComparison(getEnrichedSites()));
+            }
+            const momClearCustomBtnEl = document.getElementById('momClearCustomBtn');
+            if (momClearCustomBtnEl) {
+                momClearCustomBtnEl.addEventListener('click', () => {
+                    momCustomSites = [];
+                    renderSitesMoMComparison(getEnrichedSites());
+                });
+            }
+            const momChartToggleEl = document.getElementById('momChartToggle');
+            if (momChartToggleEl) {
+                momChartToggleEl.addEventListener('click', () => {
+                    momDisplayMode = momDisplayMode === 'chart' ? 'heatmap' : 'chart';
+                    momChartToggleEl.textContent = momDisplayMode === 'chart' ? 'Show Heatmap' : 'Show Line Chart';
+                    renderSitesMoMComparison(getEnrichedSites());
+                });
+            }
+            const sitesFileUploadEl = document.getElementById('sitesFileUpload');
+            if (sitesFileUploadEl) {
+                sitesFileUploadEl.addEventListener('change', handleSitesFileUpload);
+            }
+
+            // Table search
+            const tableSearchEl = document.getElementById('tableSearch');
+            if (tableSearchEl) {
+                tableSearchEl.addEventListener('input', (e) => {
+                    searchQuery = e.target.value;
+                    renderMonthlyTable();
+                });
+            }
+
+            // Table sort
+            document.querySelectorAll('th.sortable').forEach(th => {
+                th.addEventListener('click', () => {
+                    const col = th.dataset.sort;
+                    if (sortColumn === col) {
+                        sortAsc = !sortAsc;
+                    } else {
+                        sortColumn = col;
+                        sortAsc = col === 'Month' ? false : false;
+                    }
+                    renderMonthlyTable();
+                });
+            });
+
+            // CSV Download
+            const downloadCsvBtnEl = document.getElementById('downloadCsvBtn');
+            if (downloadCsvBtnEl) {
+                downloadCsvBtnEl.addEventListener('click', downloadCSV);
+            }
+
+            // File upload
+            const fileUploadEl = document.getElementById('fileUpload');
+            if (fileUploadEl) {
+                fileUploadEl.addEventListener('change', handleFileUpload);
+            }
+
+            // Paste Data Modal controls
+            const openPasteDataBtnEl = document.getElementById('openPasteDataBtn');
+            if (openPasteDataBtnEl) openPasteDataBtnEl.addEventListener('click', openPasteDataModal);
+            const closePasteDataBtnEl = document.getElementById('closePasteDataBtn');
+            if (closePasteDataBtnEl) closePasteDataBtnEl.addEventListener('click', closePasteDataModal);
+            const cancelPasteDataBtnEl = document.getElementById('cancelPasteDataBtn');
+            if (cancelPasteDataBtnEl) cancelPasteDataBtnEl.addEventListener('click', closePasteDataModal);
+            const pasteDataFormEl = document.getElementById('pasteDataForm');
+            if (pasteDataFormEl) pasteDataFormEl.addEventListener('submit', handlePasteDataSubmit);
+            const pasteDataModalEl = document.getElementById('pasteDataModal');
+            if (pasteDataModalEl) {
+                pasteDataModalEl.addEventListener('click', e => {
+                    if (e.target === pasteDataModalEl) closePasteDataModal();
+                });
+            }
+
+            // Add Day Modal controls
+            const openAddDayBtnEl = document.getElementById('openAddDayBtn');
+            if (openAddDayBtnEl) openAddDayBtnEl.addEventListener('click', openAddDayModal);
+            const closeAddDayBtnEl = document.getElementById('closeAddDayBtn');
+            if (closeAddDayBtnEl) closeAddDayBtnEl.addEventListener('click', closeAddDayModal);
+            const cancelAddDayBtnEl = document.getElementById('cancelAddDayBtn');
+            if (cancelAddDayBtnEl) cancelAddDayBtnEl.addEventListener('click', closeAddDayModal);
+            const addDayClearSitesBtnEl = document.getElementById('addDayClearSitesBtn');
+            if (addDayClearSitesBtnEl) {
+                addDayClearSitesBtnEl.addEventListener('click', () => {
+                    document.querySelectorAll('#addDaySitesGrid input[name="addDaySite"]').forEach(cb => cb.checked = false);
+                    updateAddDaySiteCount();
+                });
+            }
+            const addDayFormEl = document.getElementById('addDayForm');
+            if (addDayFormEl) addDayFormEl.addEventListener('submit', handleAddDaySubmit);
+            const addDayModalEl = document.getElementById('addDayModal');
+            if (addDayModalEl) {
+                addDayModalEl.addEventListener('click', e => {
+                    if (e.target === addDayModalEl) closeAddDayModal();
+                });
+            }
+
+            // Daily Data Tab Controls
+            const dailySearchEl = document.getElementById('dailySearch');
+            if (dailySearchEl) {
+                dailySearchEl.addEventListener('input', e => {
+                    dailySearchQuery = e.target.value;
+                    renderDailyTable();
+                });
+            }
+            const dailyMonthFilterEl = document.getElementById('dailyMonthFilter');
+            if (dailyMonthFilterEl) {
+                dailyMonthFilterEl.addEventListener('change', e => {
+                    dailyMonthFilter = e.target.value;
+                    renderDailyTable();
+                });
+            }
+            const clearDailyFiltersBtnEl = document.getElementById('clearDailyFiltersBtn');
+            if (clearDailyFiltersBtnEl) {
+                clearDailyFiltersBtnEl.addEventListener('click', () => {
+                    dailySearchQuery = '';
+                    dailyMonthFilter = '';
+                    if (dailySearchEl) dailySearchEl.value = '';
+                    if (dailyMonthFilterEl) dailyMonthFilterEl.value = '';
+                    renderDailyTable();
+                });
+            }
+            document.querySelectorAll('th.sortable-daily').forEach(th => {
+                th.addEventListener('click', () => {
+                    const col = th.dataset.sort;
+                    if (dailySortCol === col) {
+                        dailySortAsc = !dailySortAsc;
+                    } else {
+                        dailySortCol = col;
+                        dailySortAsc = col === 'date' ? false : false;
+                    }
+                    renderDailyTable();
+                });
+            });
+            const downloadDailyCsvBtnEl = document.getElementById('downloadDailyCsvBtn');
+            if (downloadDailyCsvBtnEl) {
+                downloadDailyCsvBtnEl.addEventListener('click', downloadDailyCSV);
+            }
+
+            // Initial render
+            refreshAll();
+            if (restored && (monthlyData.length > 0 || Object.keys(dailySiteRecords).length > 0)) {
+                showBanner('Restored your previously saved data from cloud storage.', 'info');
+            }
+        });
+    </script>
+</body>
+</html>
